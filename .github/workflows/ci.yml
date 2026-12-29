@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push to a PR cancels its previous run; on main, every commit is validated.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container: &ci-container
+      image: oven/bun:1.5.0@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8
+    steps:
+      - &checkout
+        name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - &install
+        name: Install dependencies
+        run: bun ci
+      - name: Run ESLint
+        run: bun run lint --max-warnings 0
+
+  typecheck:
+    name: Typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container: *ci-container
+    steps:
+      - *checkout
+      - *install
+      - name: Run TypeScript
+        run: bun run typecheck
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: *ci-container
+    steps:
+      - *checkout
+      - *install
+      - name: Restore Next.js cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .next/cache
+          key: nextjs-${{ hashFiles('bun.lock') }}-${{ hashFiles('src/**', 'public/**', '*.ts', '*.mjs', 'package.json') }}
+          restore-keys: nextjs-${{ hashFiles('bun.lock') }}-
+      - name: Build
+        run: bun run build
+
+  # The only check main's branch protection needs to require.
+  # To add a gate, create its job and list it in `needs`.
+  quality-gate:
+    name: Quality gate
+    if: ${{ always() }}
+    needs: [lint, typecheck, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every gate to succeed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = "success" ] || exit 1
+          done
