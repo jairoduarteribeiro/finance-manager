@@ -5,10 +5,20 @@
       "version": "1.5.0"
     }
   },
+  "postCreateCommand": "bun ci && bun run hooks:install && bun run test:e2e:install",
   "customizations": {
     "vscode": {
-      "extensions": ["dbaeumer.vscode-eslint", "bradlc.vscode-tailwindcss"],
+      "extensions": [
+        "dbaeumer.vscode-eslint",
+        "bradlc.vscode-tailwindcss",
+        "esbenp.prettier-vscode",
+        "vitest.explorer",
+        "ms-playwright.playwright",
+        "Gruntfuggly.todo-tree"
+      ],
       "settings": {
+        "editor.defaultFormatter": "esbenp.prettier-vscode",
+        "editor.formatOnSave": true,
         "files.associations": {
           "*.css": "tailwindcss"
         },
