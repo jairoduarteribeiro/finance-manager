@@ -3,10 +3,20 @@ import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import prettier from "eslint-config-prettier/flat";
 
-const eslintConfig = defineConfig([
-  ...nextVitals,
-  ...nextTs,
-  prettier,
+import { architecture } from "./eslint/architecture.mjs";
+import { cleanCode } from "./eslint/clean-code.mjs";
+import { asErrors } from "./eslint/severity.mjs";
+
+const eslintConfig = defineConfig(
+  asErrors(
+    defineConfig([
+      ...nextVitals,
+      ...nextTs,
+      ...cleanCode,
+      ...architecture,
+      prettier,
+    ]),
+  ),
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:
@@ -14,7 +24,13 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Generated reports and third-party agent skills:
+    "coverage/**",
+    "playwright-report/**",
+    "test-results/**",
+    ".agents/**",
+    ".claude/**",
   ]),
-]);
+);
 
 export default eslintConfig;
