@@ -7,10 +7,17 @@ import { architecture } from "./eslint/architecture.mjs";
 import { cleanCode } from "./eslint/clean-code.mjs";
 import { asErrors } from "./eslint/severity.mjs";
 
+// Apply Next's import plugin and resolvers to CommonJS source files as well.
+const nextConfig = nextVitals.map((config) =>
+  config.name === "next"
+    ? { ...config, files: [...config.files, "src/**/*.cjs"] }
+    : config,
+);
+
 const eslintConfig = defineConfig(
   asErrors(
     defineConfig([
-      ...nextVitals,
+      ...nextConfig,
       ...nextTs,
       ...cleanCode,
       ...architecture,

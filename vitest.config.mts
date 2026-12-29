@@ -5,7 +5,8 @@ import { defineConfig } from "vitest/config";
 
 const TESTS = "src/**/*.test.{ts,tsx}";
 const INTEGRATION_TESTS = "src/**/*.integration.test.{ts,tsx}";
-const COVERED_SOURCES = "src/{modules,shared}/**/*.{ts,tsx}";
+const COVERED_SOURCES =
+  "src/{modules,shared}/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}";
 const MIN_COVERAGE = 90;
 
 // TODO: once the first test exists, delete `hasTests` so that tests and
@@ -46,7 +47,7 @@ export default defineConfig({
       provider: "istanbul",
       include: [COVERED_SOURCES],
       // Composition roots only wire dependencies: the e2e tests exercise them.
-      exclude: [TESTS, "**/composition.ts"],
+      exclude: [TESTS, "**/*.d.{ts,mts,cts}", "**/composition.ts"],
       thresholds: hasTests ? thresholds : undefined,
     },
   },

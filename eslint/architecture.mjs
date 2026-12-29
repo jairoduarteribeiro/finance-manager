@@ -3,10 +3,11 @@ import boundaries from "eslint-plugin-boundaries";
 import { dependencyPolicies } from "./dependency-policies.mjs";
 
 const LAYERS = ["domain", "application", "infrastructure", "presentation"];
-const SOURCE_FILES = ["src/**/*.{js,jsx,mjs,ts,tsx,mts}"];
+const SOURCE_EXTENSIONS = "{js,jsx,mjs,cjs,ts,tsx,mts,cts}";
+const SOURCE_FILES = [`src/**/*.${SOURCE_EXTENSIONS}`];
 const TEST_FILES = ["src/**/*.test.{ts,tsx}"];
 const PURE_LAYER_FILES = [
-  "src/{modules/*,shared}/{domain,application}/**/*.{ts,tsx}",
+  `src/{modules/*,shared}/{domain,application}/**/*.${SOURCE_EXTENSIONS}`,
 ];
 
 const elements = [
