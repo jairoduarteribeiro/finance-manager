@@ -2,23 +2,44 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## Getting Started
 
-First, run the development server:
+Open the project in its dev container. It installs the locked Bun dependencies,
+Git hooks, and Chromium with its system dependencies. Start the development server.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
 bun dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Edit `src/app/page.tsx` to update the home page.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+
+## Quality checks
+
+| Command                    | What it runs                                                                                         |
+| -------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `bun run lint`             | ESLint, including Clean Code rules and [architecture boundaries](docs/adr/0001-module-boundaries.md) |
+| `bun run typecheck`        | Next.js route type generation and TypeScript                                                         |
+| `bun run format:check`     | Prettier with Tailwind class sorting. Run `bun run format` to apply fixes.                           |
+| `bun run test`             | Unit and integration tests. Run `bun run test:watch` while developing.                               |
+| `bun run test:unit`        | Colocated `*.test.ts(x)` files for domain logic, use cases, and components                           |
+| `bun run test:integration` | Colocated `*.integration.test.ts(x)` files for adapters that perform real I/O                        |
+| `bun run test:coverage`    | Unit and integration tests with Istanbul coverage                                                    |
+| `bun run test:e2e`         | Chromium tests in `e2e/**/*.spec.ts` against a production build on port 3100                         |
+
+The pre-commit hook applies ESLint and Prettier fixes to staged files, then
+typechecks and runs unit tests against the staged tree. Commits from the host
+use the running dev container. In an existing dev container, run `bun ci`,
+`bun run hooks:install`, and `bun run test:e2e:install` to finish setup.
+
+GitHub Actions requires formatting, lint, typecheck, build, coverage, and
+end-to-end tests through the **Quality gate**. The first Vitest test activates
+global 90% thresholds for statements, branches, functions, and lines across
+`src/modules` and `src/shared`, excluding tests and composition roots. CI
+installs Chromium when the first Playwright spec is present. The TODOs in
+`vitest.config.mts` and `playwright.config.ts` track removing the temporary
+empty-suite allowances.
 
 ## Learn More
 
