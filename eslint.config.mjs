@@ -28,6 +28,8 @@ const eslintConfig = defineConfig(
     "coverage/**",
     "playwright-report/**",
     "test-results/**",
+    "blob-report/**",
+    "playwright/.cache/**",
     ".agents/**",
     ".claude/**",
   ]),
