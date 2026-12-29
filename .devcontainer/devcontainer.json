@@ -3,6 +3,9 @@
   "features": {
     "ghcr.io/devcontainers-extra/features/bun:1": {
       "version": "1.5.0"
+    },
+    "ghcr.io/devcontainers-extra/features/apt-get-packages:1": {
+      "packages": "ripgrep"
     }
   },
   "postCreateCommand": "bun ci && bun run hooks:install && bun run test:e2e:install",
@@ -19,6 +22,8 @@
       "settings": {
         "editor.defaultFormatter": "esbenp.prettier-vscode",
         "editor.formatOnSave": true,
+        "vitest.nodeExecutable": "/usr/local/bin/bun",
+        "todo-tree.ripgrep.ripgrep": "/usr/bin/rg",
         "files.associations": {
           "*.css": "tailwindcss"
         },
