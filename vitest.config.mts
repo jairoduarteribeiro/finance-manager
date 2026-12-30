@@ -38,6 +38,8 @@ export default defineConfig({
       {
         test: {
           name: "integration",
+          fileParallelism: false,
+          maxConcurrency: 1,
           environment: "node",
           include: [INTEGRATION_TESTS],
         },

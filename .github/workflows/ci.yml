@@ -73,6 +73,20 @@ jobs:
         run: bun run build
 
   tests:
+    services:
+      postgres:
+        image: postgres:19-alpine
+        env:
+          POSTGRES_USER: test_runner
+          POSTGRES_PASSWORD: test_runner
+          POSTGRES_DB: postgres
+        options: >-
+          --health-cmd "pg_isready -U test_runner -d postgres"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    env:
+      TEST_DATABASE_URL: postgres://test_runner:test_runner@postgres:5432/postgres
     name: Unit and integration tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -84,6 +98,20 @@ jobs:
         run: bun run test:coverage
 
   e2e:
+    services:
+      postgres:
+        image: postgres:19-alpine
+        env:
+          POSTGRES_USER: test_runner
+          POSTGRES_PASSWORD: test_runner
+          POSTGRES_DB: postgres
+        options: >-
+          --health-cmd "pg_isready -U test_runner -d postgres"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    env:
+      TEST_DATABASE_URL: postgres://test_runner:test_runner@postgres:5432/postgres
     name: End-to-end tests
     runs-on: ubuntu-latest
     timeout-minutes: 15

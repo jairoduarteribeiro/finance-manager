@@ -15,7 +15,8 @@ const hasSpecs = globSync(`e2e/${SPEC_FILES}`).length > 0;
 export default defineConfig({
   testDir: "./e2e",
   testMatch: SPEC_FILES,
-  fullyParallel: true,
+  fullyParallel: false,
+  workers: 1,
   forbidOnly: isCI,
   retries: isCI ? CI_RETRIES : 0,
   use: { baseURL: BASE_URL, trace: "on-first-retry" },

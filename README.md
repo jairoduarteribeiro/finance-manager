@@ -2,14 +2,30 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## Getting Started
 
-Open the project in its dev container. It installs the locked Bun dependencies,
-Git hooks, and Chromium with its system dependencies. Start the development server.
+For first-time setup, copy the development environment template and set a
+non-empty `POSTGRES_PASSWORD` in `.devcontainer/.env`.
+
+```bash
+cp .devcontainer/.env.example .devcontainer/.env
+```
+
+Open the project in its dev container, or rebuild it if it is already open.
+Compose starts PostgreSQL and waits for an authenticated connection before
+starting `web`. The dev container installs the locked Bun dependencies, Git
+hooks, and Chromium with its system dependencies. Start the development server
+inside `web`.
 
 ```bash
 bun dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+
+This Compose setup is for local development. From `web`, the database is
+available at `db:5432` with the `POSTGRES_*` settings from `.devcontainer/.env`.
+The named volume keeps the database across container rebuilds. PostgreSQL uses
+those settings to initialize an empty volume, so changing the env file later
+requires updating the existing database credentials as well.
 
 Edit `src/app/page.tsx` to update the home page.
 
@@ -55,3 +71,29 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Database access and tests
+
+Set `PGADMIN_DEFAULT_EMAIL` and a non-empty `PGADMIN_DEFAULT_PASSWORD` in
+`.devcontainer/.env`, then rebuild the dev container. Open
+http://localhost:5050 and sign in with those credentials. The Development
+server is registered on first initialization. Enter `POSTGRES_PASSWORD` to
+connect. pgAdmin stores its settings in the `pgadmin-data` volume.
+
+Set `DATABASE_URL` for the application on the server. In production, use the
+pooled Neon connection string with TLS hostname verification. Keep a direct
+connection URL separately for future migrations. Create the Neon project with
+PostgreSQL 19 to match local development. No schema or migrations exist yet.
+
+Integration and E2E commands create separate disposable databases on the
+`db-test` PostgreSQL service, then drop them after the run. The service uses
+memory-backed storage. CI provisions a separate PostgreSQL service per job.
+Unit tests do not require a database. Integration files and E2E tests run
+sequentially. When database-writing tests are introduced, their fixtures must
+restore the schema-specific baseline before each test attempt, including
+retries. `test:watch` keeps its database until the process exits.
+
+Only one E2E run may execute in a checkout at a time. If an interrupted run
+leaves `.e2e-lock`, remove that directory before running E2E again. The test
+service must be available via `TEST_DATABASE_URL` when running outside the
+devcontainer.
