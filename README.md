@@ -52,12 +52,12 @@ use the running dev container. In an existing dev container, run `bun ci`,
 `bun run hooks:install`, and `bun run test:e2e:install` to finish setup.
 
 GitHub Actions requires formatting, lint, typecheck, build, coverage, and
-end-to-end tests through the **Quality gate**. The first Vitest test activates
-global 90% thresholds for statements, branches, functions, and lines across
-`src/modules` and `src/shared`, excluding tests and composition roots. CI
-builds the Playwright image when a spec is present. The TODOs in
-`vitest.config.mts` and `playwright.config.ts` track removing the temporary
-empty-suite allowances.
+end-to-end tests through the **Quality gate**. Unit, integration, and E2E
+suites must each contain tests. The combined Vitest run enforces a global
+minimum of 90% for statements, branches, functions, and lines across
+`src/modules` and `src/shared`, excluding tests, composition roots, and
+generated source. The workflow run's **Summary** shows totals and per-file
+coverage. Local runs also write an HTML report at `coverage/index.html`.
 
 ## Run tests with Docker
 
@@ -72,6 +72,7 @@ docker compose -f compose.test.yaml down
 ```
 
 `unit` runs without PostgreSQL. `tests` runs Vitest with Istanbul coverage.
+Use `bun run test:coverage` in the devcontainer to keep the reports locally.
 `e2e` includes Chromium and runs Playwright against its own production build.
 The two database-backed suites use a dedicated PostgreSQL service with
 memory-backed storage and no published port. Use `down` to stop that service

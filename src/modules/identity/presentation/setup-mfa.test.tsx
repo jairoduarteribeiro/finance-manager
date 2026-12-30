@@ -1,0 +1,123 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { SetupMfa } from "./setup-mfa";
+
+const setup = {
+  qr: "data:image/png;base64,ZW1wdHk=",
+  setupKey: "fixture-setup-key",
+};
+const finishUrl = "/api/mfa/enroll";
+afterEach(() => vi.unstubAllGlobals());
+
+async function openSetup(
+  props: Omit<Parameters<typeof SetupMfa>[0], "begin"> = {},
+) {
+  const begin = vi.fn().mockResolvedValue(setup);
+  render(<SetupMfa {...props} begin={begin} />);
+  fireEvent.change(screen.getByLabelText("Senha atual"), {
+    target: { value: "fixture password" },
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Configurar autenticador" }),
+  );
+  await screen.findByRole("img", {
+    name: "QR code de configuração do autenticador",
+  });
+}
+
+function enterCode() {
+  fireEvent.change(screen.getByLabelText("Código do autenticador"), {
+    target: { value: "123456" },
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Confirmar configuração" }),
+  );
+}
+
+describe("MFA enrollment UI", () => {
+  it("keeps configured accounts out of the enrollment form", () => {
+    render(
+      <SetupMfa
+        begin={vi.fn()}
+        configured
+        accountLink={<a href="#painel">Painel</a>}
+      />,
+    );
+    expect(screen.getByText(/Seu autenticador está configurado/)).toBeDefined();
+    expect(
+      screen.getByRole("link", { name: "Painel" }).getAttribute("href"),
+    ).toBe("#painel");
+    expect(screen.queryByLabelText("Senha atual")).toBeNull();
+  });
+
+  it("announces enrollment errors before showing a QR code", async () => {
+    render(
+      <SetupMfa
+        begin={vi.fn().mockResolvedValue({ error: "Senha atual inválida" })}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText("Senha atual"), {
+      target: { value: "fixture password" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Configurar autenticador" }),
+    );
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Senha atual inválida",
+    );
+    expect(screen.queryByRole("img")).toBeNull();
+  });
+
+  it("uses the current code and displays only string recovery codes", async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValue(Response.json({ codes: ["backup-one", 123] }));
+    vi.stubGlobal("fetch", fetch);
+    await openSetup({ finishUrl });
+    expect(screen.getByText(setup.setupKey)).toBeDefined();
+    enterCode();
+    expect((await screen.findByRole("status")).textContent).toContain(
+      "backup-one",
+    );
+    expect(screen.queryByText("123", { exact: true })).toBeNull();
+    expect(fetch).toHaveBeenCalledWith(finishUrl, {
+      method: "POST",
+      body: "123456",
+    });
+  });
+
+  it.each([
+    [{ error: "Código expirado" }, "Código expirado"],
+    [null, "Não foi possível confirmar o autenticador."],
+    [{ unexpected: true }, "Não foi possível confirmar o autenticador."],
+  ])("announces an invalid verification response", async (body, message) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(body)));
+    await openSetup({ finishUrl });
+    enterCode();
+    expect((await screen.findByRole("alert")).textContent).toBe(message);
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("shows a clear verification error if the request fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockRejectedValue(new Error("network outage")),
+    );
+    await openSetup({ finishUrl });
+    enterCode();
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Falha na conexão",
+    );
+  });
+
+  it("guards a missing action URL", async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    await openSetup();
+    enterCode();
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Informe o código do autenticador.",
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});

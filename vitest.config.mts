@@ -1,4 +1,3 @@
-import { globSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import react from "@vitejs/plugin-react";
@@ -9,10 +8,6 @@ const INTEGRATION_TESTS = "src/**/*.integration.test.{ts,tsx}";
 const COVERED_SOURCES =
   "src/{modules,shared}/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}";
 const MIN_COVERAGE = 90;
-
-// TODO: once the first test exists, delete `hasTests` so that tests and
-// coverage are always required (set `passWithNoTests` to false).
-const hasTests = globSync(TESTS).length > 0;
 
 const thresholds = {
   lines: MIN_COVERAGE,
@@ -25,7 +20,6 @@ export default defineConfig({
   plugins: [react()],
   resolve: { tsconfigPaths: true },
   test: {
-    passWithNoTests: !hasTests,
     projects: [
       {
         test: {
@@ -61,7 +55,9 @@ export default defineConfig({
         "**/composition.ts",
         "**/generated/**",
       ],
-      thresholds: hasTests ? thresholds : undefined,
+      thresholds,
+      reporter: ["text", "html", "json-summary"],
+      reportOnFailure: true,
     },
   },
 });

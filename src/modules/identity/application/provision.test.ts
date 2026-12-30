@@ -1,0 +1,121 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { DAY } from "../domain/policy";
+import type { Access } from "./access";
+import { ProvisionAccounts } from "./provision";
+
+const now = new Date("2026-01-01T10:00:00Z");
+const actor: Access = {
+  sessionId: "session",
+  userId: "admin",
+  name: "Ana",
+  credentialVersion: 0,
+  role: "admin",
+  createdAt: now,
+  lastActivityAt: now,
+  temporaryPasswordUntil: null,
+  twoFactorEnabled: true,
+  mfaVerifiedAt: now,
+};
+const details = {
+  username: "testmember",
+  name: "Ana Silva",
+  email: "ana@example.test",
+};
+const temporary = "issued-temporary-password";
+const secret = {
+  hash: "test-digest",
+  expiresAt: new Date(now.getTime() + DAY),
+};
+const previous = "Senha anterior válida";
+const replacement = "Senha pessoal nova";
+const writer = {
+  create: vi.fn().mockResolvedValue(undefined),
+  reset: vi.fn().mockResolvedValue(undefined),
+  change: vi.fn().mockResolvedValue(true),
+};
+const hash = vi.fn().mockResolvedValue(secret.hash);
+const compromised = vi.fn().mockResolvedValue(false);
+const provision = new ProvisionAccounts({
+  writer,
+  now: () => now,
+  temporaryPassword: () => temporary,
+  hash,
+  compromised,
+});
+
+beforeEach(() => vi.clearAllMocks());
+
+describe("temporary password issuance", () => {
+  it("creates an account with the hashed temporary password and a 24-hour validity", async () => {
+    await expect(
+      provision.create(actor, { ...details, email: " ANA@EXAMPLE.TEST " }),
+    ).resolves.toBe(temporary);
+    expect(hash).toHaveBeenCalledWith(temporary);
+    expect(writer.create).toHaveBeenCalledWith(details, secret, actor);
+  });
+
+  it("passes the hashed credential and expiration to reset", async () => {
+    await expect(provision.reset(actor, "member")).resolves.toBe(temporary);
+    expect(writer.reset).toHaveBeenCalledWith("member", secret, actor);
+  });
+
+  it("rejects invalid details and unauthorized issuance before writing", async () => {
+    await expect(
+      provision.create(actor, { ...details, username: "x" }),
+    ).rejects.toThrow("Informe nome");
+    await expect(
+      provision.create({ ...actor, mfaVerifiedAt: null }, details),
+    ).rejects.toThrow("segundo fator");
+    await expect(
+      provision.reset({ ...actor, role: "user" }, "member"),
+    ).rejects.toThrow("segundo fator");
+    expect(hash).not.toHaveBeenCalled();
+    expect(writer.create).not.toHaveBeenCalled();
+    expect(writer.reset).not.toHaveBeenCalled();
+  });
+});
+
+describe("password change", () => {
+  it.each([
+    ["short", replacement, "senha atual"],
+    [previous, "short", "15 a 128"],
+    [previous, previous, "diferente da atual"],
+  ])(
+    "rejects invalid password changes before verification",
+    async (current, next, message) => {
+      await expect(provision.change(actor, current, next)).rejects.toThrow(
+        message,
+      );
+      expect(compromised).not.toHaveBeenCalled();
+      expect(writer.change).not.toHaveBeenCalled();
+    },
+  );
+
+  it("refuses breached passwords and propagates outages without writing", async () => {
+    compromised
+      .mockResolvedValueOnce(true)
+      .mockRejectedValueOnce(new Error("Service unavailable"));
+    await expect(
+      provision.change(actor, previous, replacement),
+    ).rejects.toThrow("vazamentos");
+    await expect(
+      provision.change(actor, previous, replacement),
+    ).rejects.toThrow("Service unavailable");
+    expect(writer.change).not.toHaveBeenCalled();
+  });
+
+  it("passes normalized credentials to the store and reports a stale session or incorrect credential", async () => {
+    await expect(
+      provision.change(actor, previous, "Nova senha com cafe\u0301"),
+    ).resolves.toBeUndefined();
+    expect(writer.change).toHaveBeenCalledWith({
+      actor,
+      current: previous,
+      replacement: "Nova senha com café",
+    });
+    writer.change.mockResolvedValueOnce(false);
+    await expect(
+      provision.change(actor, previous, replacement),
+    ).rejects.toThrow("sessão");
+  });
+});

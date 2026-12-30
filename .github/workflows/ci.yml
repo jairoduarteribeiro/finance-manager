@@ -77,7 +77,14 @@ jobs:
     steps:
       - *checkout
       - name: Run Vitest with Istanbul coverage
-        run: docker compose -f compose.test.yaml run --build --rm tests
+        run: |
+          install -d -m 0777 "$RUNNER_TEMP/finance-coverage"
+          docker compose -f compose.test.yaml run --build --rm \
+            --volume "$RUNNER_TEMP/finance-coverage:/coverage-output" tests \
+            bun run test:coverage --coverage.reportsDirectory=/coverage-output/report
+      - name: Publish coverage summary
+        if: ${{ always() }}
+        run: node scripts/coverage-summary.mjs "$RUNNER_TEMP/finance-coverage/report/coverage-summary.json" >> "$GITHUB_STEP_SUMMARY"
       - name: Stop test services
         if: ${{ always() }}
         run: docker compose -f compose.test.yaml down
@@ -89,10 +96,9 @@ jobs:
     steps:
       - *checkout
       - name: Run Playwright in Chromium
-        if: ${{ hashFiles('e2e/**/*.spec.ts') != '' }}
         run: docker compose -f compose.test.yaml run --build --rm e2e
       - name: Stop test services
-        if: ${{ always() && hashFiles('e2e/**/*.spec.ts') != '' }}
+        if: ${{ always() }}
         run: docker compose -f compose.test.yaml down
 
   # The only check main's branch protection needs to require.
