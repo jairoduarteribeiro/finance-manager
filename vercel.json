@@ -1,0 +1,4 @@
+{
+  "framework": "container",
+  "git": { "deploymentEnabled": { "main": false } }
+}

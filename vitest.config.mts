@@ -55,7 +55,12 @@ export default defineConfig({
       provider: "istanbul",
       include: [COVERED_SOURCES],
       // Composition roots only wire dependencies: the e2e tests exercise them.
-      exclude: [TESTS, "**/*.d.{ts,mts,cts}", "**/composition.ts"],
+      exclude: [
+        TESTS,
+        "**/*.d.{ts,mts,cts}",
+        "**/composition.ts",
+        "**/generated/**",
+      ],
       thresholds: hasTests ? thresholds : undefined,
     },
   },

@@ -14,10 +14,14 @@ cp .devcontainer/.env.example .devcontainer/.env
 Open the project in its dev container, or rebuild it if it is already open.
 Compose starts PostgreSQL and waits for an authenticated connection before
 starting `web`. The dev container installs the locked Bun dependencies, Git
-hooks, and Chromium with its system dependencies. Start the development server
-inside `web`.
+hooks, and Chromium with its system dependencies. Copy `.env.example` to
+`.env.local`, set the database URLs using your development credentials, and
+set `BETTER_AUTH_SECRET` to a random secret of at least 32 bytes. Run these
+commands inside `web`.
 
 ```bash
+bun run db:generate
+bun run db:migrate
 bun dev
 ```
 
@@ -28,10 +32,6 @@ available at `db:5432` with the `POSTGRES_*` settings from `.devcontainer/.env`.
 The named volume keeps the database across container rebuilds. PostgreSQL uses
 those settings to initialize an empty volume, so changing the env file later
 requires updating the existing database credentials as well.
-
-Edit `src/app/page.tsx` to update the home page.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
 ## Quality checks
 
@@ -81,7 +81,7 @@ and release its memory. To run concurrent test stacks, pass a different
 ## Run production with Docker
 
 Create `.env.docker-production` with the pooled Neon `DATABASE_URL` and TLS
-hostname verification. Compose injects the URL at runtime. Environment files
+hostname verification, the public HTTPS `BETTER_AUTH_URL`, and `BETTER_AUTH_SECRET`. Compose injects these settings at runtime. Environment files
 are excluded from the build context.
 
 ```bash
@@ -92,8 +92,7 @@ The app listens on `127.0.0.1:3000` on the host. Set `WEB_PORT` in the same
 env file to change the host port. Use your reverse proxy or hosting platform
 to terminate HTTPS. The image supports Linux `arm64` and `amd64`. It runs the
 Next.js standalone server as a non-root user on Node.js 24 Distroless and
-serves both Next.js and public assets. The build downloads Geist from Google
-Fonts.
+serves both Next.js and public assets.
 
 To build and run the image directly, pass the same env file to `docker run`.
 The local smoke check starts its own container and checks the home page and
@@ -115,8 +114,7 @@ pgAdmin stores its settings in the `pgadmin-data` volume.
 
 Set `DATABASE_URL` for the application on the server. In production, use the
 pooled Neon connection string with TLS hostname verification. Keep a direct
-connection URL separately for future migrations. Create the Neon project with
-PostgreSQL 19 to match local development. No schema or migrations exist yet.
+connection URL separately for Prisma migrations and authorized operator commands. Set `DATABASE_URL_UNPOOLED` in the environment where those commands run. Use PostgreSQL 19 for local parity.
 
 Integration and E2E commands create separate disposable databases on the
 `db-test` PostgreSQL service, then drop them after the run. The service uses
@@ -130,3 +128,50 @@ Only one E2E run may execute in a checkout at a time. If an interrupted run
 leaves `.e2e-lock`, remove that directory before running E2E again. The test
 service must be available via `TEST_DATABASE_URL` when running outside the
 devcontainer.
+
+## Production release
+
+The production job runs after the quality gate on `main`. It applies committed
+Prisma migrations through the direct Neon connection, creates a Docker
+deployment on Vercel, probes the database-backed readiness endpoint, and
+promotes that deployment. Keep migrations compatible with the code currently
+serving traffic. An application rollback keeps the applied schema.
+
+- In the GitHub `production` environment, set `DATABASE_URL_UNPOOLED` and
+  `VERCEL_TOKEN` as secrets and set `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID`
+  as variables.
+- In Vercel, use the Container preset and configure routing for port 3000.
+  Set `DATABASE_URL` to the pooled Neon URL with a runtime role that has only
+  the required table privileges. Set `BETTER_AUTH_URL` to the canonical
+  production HTTPS origin and set a dedicated `BETTER_AUTH_SECRET`.
+- Protect generated deployments with Vercel Authentication. Give previews a
+  separate database and auth secret, and use synthetic accounts and data.
+  `vercel.json` leaves production deployment creation to the GitHub workflow.
+- The daily retention workflow removes audit events older than 90 days and
+  clears expired sessions, verification challenges, and rate-limit records.
+
+### Provision and recover the administrator
+
+After applying the initial migration, run one of these commands from a private,
+interactive terminal with the direct URL for the intended environment available
+as `DATABASE_URL_UNPOOLED`. Generate the Prisma client first.
+
+```bash
+bun run identity:operator seed operadorprincipal operador@example.test "Operador"
+bun run identity:operator recover-password
+bun run identity:operator recover-mfa
+```
+
+The seed creates the initial admin once. The recovery commands issue a temporary
+password and revoke previous access. `recover-password` preserves an enrolled
+authenticator. `recover-mfa` clears the old authenticator and recovery codes so
+the administrator can register a replacement after changing the temporary
+password. The operator commands write audit events and display the temporary
+password only in the terminal. Store the authenticator recovery codes offline.
+
+## ProtoHQ
+
+The gallery uses the app's React form components and styles with synthetic data.
+`bun run proto:check` validates the gallery and `bun run proto:build` produces
+a local review build. Use `bun run proto:dev` for interactive review. ProtoHQ
+may prompt you to sign in for interactive commands.

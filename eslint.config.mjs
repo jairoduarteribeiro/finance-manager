@@ -33,6 +33,9 @@ const eslintConfig = defineConfig(
     "next-env.d.ts",
     // Generated reports and third-party agent skills:
     "coverage/**",
+    "src/shared/infrastructure/generated/**",
+    "prototype/dist-proto/**",
+    "prototype/.proto/**",
     "playwright-report/**",
     "test-results/**",
     "blob-report/**",

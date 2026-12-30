@@ -1,0 +1,142 @@
+import { IdentityError } from "./application/error";
+import { Prisma } from "@/shared/infrastructure/generated/prisma/client";
+import "server-only";
+
+import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
+
+import { database } from "@/shared/infrastructure/database";
+import { destination } from "./application/access";
+import { ProvisionAccounts } from "./application/provision";
+import { accountWriter } from "./infrastructure/account-store";
+import { auth } from "./infrastructure/auth";
+import {
+  attempt,
+  clearAttempts,
+  recordFailure,
+} from "./infrastructure/attempts";
+import {
+  compromised,
+  hashPassword,
+  temporaryPassword,
+} from "./infrastructure/credentials";
+import { LOGIN_ERROR, login } from "./infrastructure/login";
+import { challengeSeconds, recoverFactor } from "./infrastructure/mfa";
+import { CHALLENGE_COOKIE } from "./infrastructure/mfa-next";
+import { getAccess } from "./infrastructure/sessions";
+
+export { beginMfa, verifyMfa } from "./infrastructure/mfa-next";
+
+export function publicIdentityError(error: unknown) {
+  if (error instanceof IdentityError) return error.message;
+  if (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2002"
+  ) {
+    return "O nome de usuário ou e-mail já está cadastrado.";
+  }
+  return undefined;
+}
+const provision = new ProvisionAccounts({
+  writer: accountWriter,
+  now: () => new Date(),
+  temporaryPassword,
+  hash: hashPassword,
+  compromised,
+});
+
+export async function access() {
+  return getAccess(await headers());
+}
+
+async function requireAccess() {
+  const session = await access();
+  if (!session) throw new IdentityError("Entre para continuar.");
+  return session;
+}
+
+export async function goToAccount(): Promise<never> {
+  const session = await access();
+  redirect(session ? destination(session, new Date()) : "/");
+}
+
+export async function authenticate(username: string, password: string) {
+  const result = await login({ username, password, headers: await headers() });
+  if (!result) throw new IdentityError(LOGIN_ERROR);
+  const jar = await cookies();
+  if (!result.proof) {
+    jar.delete(CHALLENGE_COOKIE);
+    return "/acesso";
+  }
+  jar.set(CHALLENGE_COOKIE, result.proof, {
+    httpOnly: true,
+    sameSite: "strict",
+    secure: process.env.BETTER_AUTH_URL?.startsWith("https://"),
+    path: "/",
+    maxAge: challengeSeconds,
+  });
+  return "/verificar";
+}
+
+export async function signOut() {
+  (await cookies()).delete(CHALLENGE_COOKIE);
+  await auth().signOut({ headers: await headers() });
+}
+
+export async function recover(
+  username: string,
+  password: string,
+  code: string,
+) {
+  const name = username.trim().toLowerCase();
+  if (!(await attempt("recovery", name, await headers())))
+    throw new IdentityError(LOGIN_ERROR);
+  if (!(await recoverFactor({ username: name, password, code: code.trim() }))) {
+    await recordFailure("mfa.recovery_failed");
+    throw new IdentityError(LOGIN_ERROR);
+  }
+  await clearAttempts("recovery", name);
+}
+
+export async function changePassword(current: string, replacement: string) {
+  const actor = await requireAccess();
+  if (!(await attempt("change", actor.userId, await headers())))
+    throw new IdentityError("Tente novamente mais tarde.");
+  await provision.change(actor, current, replacement);
+  await clearAttempts("change", actor.userId);
+  if (actor.role === "user") return "/financeiro";
+  return actor.twoFactorEnabled ? "/admin" : "/configurar-mfa";
+}
+
+export async function createAccount(input: {
+  name: string;
+  username: string;
+  email: string;
+}) {
+  return provision.create(await requireAccess(), input);
+}
+
+export async function resetPassword(userId: string) {
+  return provision.reset(await requireAccess(), userId);
+}
+
+export async function listAccounts() {
+  const session = await access();
+  if (!session || destination(session, new Date()) !== "/admin")
+    redirect("/acesso");
+  return database().user.findMany({
+    where: { role: "user" },
+    select: {
+      id: true,
+      name: true,
+      username: true,
+      email: true,
+      temporaryPasswordUntil: true,
+    },
+    orderBy: [{ name: "asc" }, { id: "asc" }],
+  });
+}
+
+export async function databaseReady() {
+  await database().user.findFirst({ select: { id: true } });
+}

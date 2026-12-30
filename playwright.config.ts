@@ -6,6 +6,7 @@ const SPEC_FILES = "**/*.spec.ts";
 const PORT = 3100;
 const BASE_URL = `http://127.0.0.1:${String(PORT)}`;
 const CI_RETRIES = 2;
+const SCENARIO_TIMEOUT = 75_000;
 const isCI = Boolean(process.env.CI);
 
 // TODO: once the first spec exists in e2e/, remove `--pass-with-no-tests` from
@@ -17,6 +18,7 @@ export default defineConfig({
   testMatch: SPEC_FILES,
   fullyParallel: false,
   workers: 1,
+  timeout: SCENARIO_TIMEOUT,
   forbidOnly: isCI,
   retries: isCI ? CI_RETRIES : 0,
   use: { baseURL: BASE_URL, trace: "on-first-retry" },
@@ -26,6 +28,10 @@ export default defineConfig({
     ? {
         command: `bun run build && bun run start --hostname 127.0.0.1 --port ${String(PORT)}`,
         url: BASE_URL,
+        env: {
+          BETTER_AUTH_URL: BASE_URL,
+          BETTER_AUTH_SECRET: "integration-only-finance-manager-session-secret",
+        },
       }
     : undefined,
 });

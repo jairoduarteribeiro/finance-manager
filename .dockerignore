@@ -27,3 +27,7 @@ next-env.d.ts
 **/*.key
 **/*.p12
 **/.DS_Store
+
+src/shared/infrastructure/generated
+prototype/.proto
+prototype/dist-proto

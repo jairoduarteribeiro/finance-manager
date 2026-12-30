@@ -42,9 +42,24 @@ try {
   await admin.query(`CREATE DATABASE "${name}"`);
   created = true;
   url.pathname = `/${name}`;
+  const environment = {
+    ...process.env,
+    DATABASE_URL: url.toString(),
+    DATABASE_URL_UNPOOLED: url.toString(),
+  };
+  const migration = spawn("bun", ["run", "db:deploy"], {
+    stdio: "inherit",
+    env: environment,
+  });
+  await new Promise((resolve, reject) => {
+    migration.on("error", reject);
+    migration.on("exit", (status) =>
+      status === 0 ? resolve() : reject(new Error("Test migration failed")),
+    );
+  });
   const child = spawn(command[0], command.slice(1), {
     stdio: "inherit",
-    env: { ...process.env, DATABASE_URL: url.toString() },
+    env: environment,
   });
   for (const signal of ["SIGINT", "SIGTERM"]) {
     process.on(signal, () => child.kill(signal));
