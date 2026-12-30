@@ -2,8 +2,10 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## Getting Started
 
-For first-time setup, copy the development environment template and set a
-non-empty `POSTGRES_PASSWORD` in `.devcontainer/.env`.
+For first-time setup, copy the development environment template. In
+`.devcontainer/.env`, set non-empty values for `POSTGRES_PASSWORD` and
+`PGADMIN_DEFAULT_PASSWORD` before opening the dev container. Set
+`PGADMIN_DEFAULT_EMAIL` to the email address you want to use for pgAdmin.
 
 ```bash
 cp .devcontainer/.env.example .devcontainer/.env
@@ -106,11 +108,10 @@ docker run --rm --env-file .env.docker-production \
 
 ## Database access and tests
 
-Set `PGADMIN_DEFAULT_EMAIL` and a non-empty `PGADMIN_DEFAULT_PASSWORD` in
-`.devcontainer/.env`, then rebuild the dev container. Open
-http://localhost:5050 and sign in with those credentials. The Development
-server is registered on first initialization. Enter `POSTGRES_PASSWORD` to
-connect. pgAdmin stores its settings in the `pgadmin-data` volume.
+Open http://localhost:5050 and sign in with `PGADMIN_DEFAULT_EMAIL` and
+`PGADMIN_DEFAULT_PASSWORD` from `.devcontainer/.env`. The Development server
+is registered on first initialization. Enter `POSTGRES_PASSWORD` to connect.
+pgAdmin stores its settings in the `pgadmin-data` volume.
 
 Set `DATABASE_URL` for the application on the server. In production, use the
 pooled Neon connection string with TLS hostname verification. Keep a direct
