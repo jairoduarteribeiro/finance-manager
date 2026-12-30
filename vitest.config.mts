@@ -1,4 +1,5 @@
 import { globSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
@@ -38,8 +39,15 @@ export default defineConfig({
       {
         test: {
           name: "integration",
+          fileParallelism: false,
+          maxConcurrency: 1,
           environment: "node",
           include: [INTEGRATION_TESTS],
+          alias: {
+            "server-only": fileURLToPath(
+              new URL("./test/stubs/server-only.ts", import.meta.url),
+            ),
+          },
         },
       },
     ],
