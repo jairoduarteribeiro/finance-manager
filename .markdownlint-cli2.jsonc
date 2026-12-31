@@ -1,0 +1,15 @@
+{
+  "globs": ["**/*.{md,markdown}"],
+  "gitignore": ".gitignore",
+  "ignores": [
+    ".agents/**",
+    ".claude/**",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "blob-report/**",
+  ],
+  "config": {
+    // Let Prettier control wrapping, including tables and long links.
+    "MD013": false,
+  },
+}

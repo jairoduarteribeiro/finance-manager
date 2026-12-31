@@ -1,0 +1,156 @@
+import { describe, expect, it } from "vitest";
+import {
+  ADMIN_FRESH,
+  ADMIN_IDLE,
+  SESSION_MAX,
+  USER_IDLE,
+} from "@/modules/identity/domain/policy";
+import {
+  canIssueRecoveryCodes,
+  destination,
+  expired,
+  freshAdministrator,
+  passwordChangeRedirect,
+  type SessionAccess,
+} from "@/modules/identity/application/access";
+
+const now = new Date("2026-01-01T10:00:00Z");
+const before = (milliseconds: number) => new Date(now.getTime() - milliseconds);
+
+const admin: SessionAccess = {
+  sessionId: "session",
+  userId: "admin",
+  name: "Admin",
+  credentialVersion: 0,
+  accessProfile: "admin",
+  createdAt: now,
+  lastActivityAt: now,
+  temporaryPasswordUntil: null,
+  twoFactorEnabled: true,
+  mfaVerifiedAt: now,
+  mfaRecoveryUntil: null,
+  recoveryCodeCount: 8,
+};
+
+describe("session expiration", () => {
+  it.each([
+    ["admin", ADMIN_IDLE],
+    ["user", USER_IDLE],
+  ] as const)("expires %s at the idle boundary", (accessProfile, idle) => {
+    expect(
+      expired(
+        { ...admin, accessProfile, lastActivityAt: before(idle - 1) },
+        now,
+      ),
+    ).toBe(false);
+    expect(
+      expired({ ...admin, accessProfile, lastActivityAt: before(idle) }, now),
+    ).toBe(true);
+  });
+
+  it("expires a restricted recovery session at its deadline", () => {
+    expect(
+      expired({ ...admin, mfaRecoveryUntil: new Date(now.getTime() + 1) }, now),
+    ).toBe(false);
+    expect(expired({ ...admin, mfaRecoveryUntil: now }, now)).toBe(true);
+  });
+
+  it("expires an active session at its absolute limit", () => {
+    expect(expired({ ...admin, createdAt: before(SESSION_MAX - 1) }, now)).toBe(
+      false,
+    );
+    expect(destination({ ...admin, createdAt: before(SESSION_MAX) }, now)).toBe(
+      "/",
+    );
+  });
+});
+
+describe("post-login routing", () => {
+  it.each([
+    [
+      { temporaryPasswordUntil: new Date(now.getTime() + 1) },
+      "/change-password",
+    ],
+    [{ temporaryPasswordUntil: now }, "/"],
+    [
+      { accessProfile: "user", twoFactorEnabled: false },
+      "/financial-workspace",
+    ],
+    [{ mfaRecoveryUntil: new Date(now.getTime() + 1) }, "/setup-mfa"],
+    [{ mfaRecoveryUntil: now }, "/"],
+    [{ twoFactorEnabled: false }, "/setup-mfa"],
+    [{ mfaVerifiedAt: null }, "/verify-mfa"],
+    [{ recoveryCodeCount: 0 }, "/setup-mfa"],
+    [{}, "/admin"],
+  ] satisfies [Partial<SessionAccess>, string][])(
+    "routes %j to %s",
+    (overrides, path) => {
+      expect(destination({ ...admin, ...overrides }, now)).toBe(path);
+    },
+  );
+
+  it("requires a fresh admin factor for sensitive actions", () => {
+    expect(freshAdministrator({ ...admin, accessProfile: "user" }, now)).toBe(
+      false,
+    );
+    expect(freshAdministrator({ ...admin, mfaVerifiedAt: null }, now)).toBe(
+      false,
+    );
+    expect(
+      freshAdministrator({ ...admin, mfaVerifiedAt: before(ADMIN_FRESH) }, now),
+    ).toBe(false);
+    expect(freshAdministrator({ ...admin, recoveryCodeCount: 0 }, now)).toBe(
+      false,
+    );
+    expect(canIssueRecoveryCodes({ ...admin, recoveryCodeCount: 0 }, now)).toBe(
+      true,
+    );
+    expect(
+      canIssueRecoveryCodes(
+        { ...admin, mfaRecoveryUntil: new Date(now.getTime() + 1) },
+        now,
+      ),
+    ).toBe(false);
+    expect(
+      freshAdministrator(
+        { ...admin, mfaVerifiedAt: before(ADMIN_FRESH - 1) },
+        now,
+      ),
+    ).toBe(true);
+  });
+
+  it("guards voluntary and temporary password changes by profile and MFA freshness", () => {
+    const temp = new Date(now.getTime() + 1);
+    expect(passwordChangeRedirect(admin, now)).toBeNull();
+    expect(
+      passwordChangeRedirect(
+        { ...admin, mfaVerifiedAt: before(ADMIN_FRESH) },
+        now,
+      ),
+    ).toBe("/verify-mfa");
+    expect(
+      passwordChangeRedirect({ ...admin, temporaryPasswordUntil: now }, now),
+    ).toBe("/");
+    expect(
+      passwordChangeRedirect({ ...admin, mfaRecoveryUntil: temp }, now),
+    ).toBe("/access");
+    expect(
+      passwordChangeRedirect({ ...admin, twoFactorEnabled: false }, now),
+    ).toBe("/setup-mfa");
+    expect(
+      passwordChangeRedirect({ ...admin, recoveryCodeCount: 0 }, now),
+    ).toBe("/setup-mfa");
+    expect(
+      passwordChangeRedirect(
+        { ...admin, temporaryPasswordUntil: temp, mfaVerifiedAt: null },
+        now,
+      ),
+    ).toBe("/verify-mfa");
+    expect(
+      passwordChangeRedirect({ ...admin, temporaryPasswordUntil: temp }, now),
+    ).toBeNull();
+    expect(
+      passwordChangeRedirect({ ...admin, accessProfile: "user" }, now),
+    ).toBeNull();
+  });
+});

@@ -29,6 +29,7 @@ if [[ ! $page =~ $stylesheet ]]; then
 fi
 curl --fail --silent --show-error --max-time 3 --output /dev/null \
   "$url${BASH_REMATCH[1]}"
-printf 'Verified the home page and its stylesheet\n'
+curl --fail --silent --show-error --max-time 3 --output /dev/null "$url/healthz"
+printf 'Verified the login page, stylesheet and container health endpoint\n'
 
 docker image inspect --format 'Image size: {{.Size}} bytes ({{.Os}}/{{.Architecture}})' "$image"

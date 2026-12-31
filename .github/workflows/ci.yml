@@ -30,6 +30,8 @@ jobs:
       - &install
         name: Install dependencies
         run: bun ci
+      - name: Generate Prisma Client
+        run: bun run db:generate
       - name: Run ESLint
         run: bun run lint
 
@@ -44,6 +46,24 @@ jobs:
       - name: Check Prettier formatting
         run: bun run format:check
 
+  file-lint:
+    name: Lint shell, Markdown, workflows and Dockerfile
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - *install
+      - name: Install native linters
+        run: |
+          sh scripts/install-quality-tools.sh "$RUNNER_TEMP/quality-tools"
+          echo "$RUNNER_TEMP/quality-tools" >> "$GITHUB_PATH"
+      - name: Check repository files
+        run: bun run lint:files
+
   typecheck:
     name: Typecheck
     runs-on: ubuntu-latest
@@ -52,6 +72,8 @@ jobs:
     steps:
       - *checkout
       - *install
+      - name: Generate Prisma Client
+        run: bun run db:generate
       - name: Run TypeScript
         run: bun run typecheck
 
@@ -73,7 +95,14 @@ jobs:
     steps:
       - *checkout
       - name: Run Vitest with Istanbul coverage
-        run: docker compose -f compose.test.yaml run --build --rm tests
+        run: |
+          install -d -m 0777 "$RUNNER_TEMP/finance-coverage"
+          docker compose -f compose.test.yaml run --build --rm \
+            --volume "$RUNNER_TEMP/finance-coverage:/coverage-output" tests \
+            bun run test:coverage --coverage.reportsDirectory=/coverage-output/report
+      - name: Publish coverage summary
+        if: ${{ always() }}
+        run: node scripts/coverage-summary.mjs "$RUNNER_TEMP/finance-coverage/report/coverage-summary.json" >> "$GITHUB_STEP_SUMMARY"
       - name: Stop test services
         if: ${{ always() }}
         run: docker compose -f compose.test.yaml down
@@ -85,10 +114,9 @@ jobs:
     steps:
       - *checkout
       - name: Run Playwright in Chromium
-        if: ${{ hashFiles('e2e/**/*.spec.ts') != '' }}
         run: docker compose -f compose.test.yaml run --build --rm e2e
       - name: Stop test services
-        if: ${{ always() && hashFiles('e2e/**/*.spec.ts') != '' }}
+        if: ${{ always() }}
         run: docker compose -f compose.test.yaml down
 
   # The only check main's branch protection needs to require.
@@ -96,7 +124,7 @@ jobs:
   quality-gate:
     name: Quality gate
     if: ${{ always() }}
-    needs: [lint, format, typecheck, build, tests, e2e]
+    needs: [lint, format, file-lint, typecheck, build, tests, e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -108,3 +136,48 @@ jobs:
           for result in $RESULTS; do
             [ "$result" = "success" ] || exit 1
           done
+
+  production:
+    name: Release production
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [quality-gate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    concurrency:
+      group: finance-manager-production
+      cancel-in-progress: false
+    steps:
+      - *checkout
+      - name: Check that the release still matches main
+        id: revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
+          if [ "$head_sha" = "$GITHUB_SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Apply migrations and prune expired security data
+        if: steps.revision.outputs.current == 'true'
+        env:
+          DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
+        run: |
+          test -n "$DATABASE_URL_UNPOOLED"
+          docker run --rm --env DATABASE_URL_UNPOOLED --volume "$PWD:/source:ro" oven/bun:1.5.0@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8             sh -ec 'cp -a /source/. /tmp/release && cd /tmp/release && bun ci && bun run db:generate && bun run db:deploy && bun run identity:operator prune'
+      - name: Deploy and promote the migrated revision
+        if: steps.revision.outputs.current == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          test -n "$VERCEL_ORG_ID" && test -n "$VERCEL_PROJECT_ID" && test -n "$VERCEL_TOKEN"
+          vercel() { npx --yes vercel@69.11.1 --token "$VERCEL_TOKEN" "$@"; }
+          deployment="$(vercel deploy --prod --skip-domain --yes)"
+          test "$(vercel curl "$deployment/readyz" -- --fail --silent --show-error)" = finance-manager-ready
+          head_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
+          if [ "$head_sha" = "$GITHUB_SHA" ]; then
+            vercel promote "$deployment" --yes
+          fi

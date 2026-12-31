@@ -3,7 +3,7 @@ import sonarjs from "eslint-plugin-sonarjs";
 import tseslint from "typescript-eslint";
 
 const TYPED_FILES = ["**/*.{ts,tsx,mts,cts}"];
-const TEST_FILES = ["**/*.test.{ts,tsx}", "e2e/**/*.ts"];
+const TEST_FILES = ["**/*.test.{ts,tsx}", "test/e2e/**/*.ts"];
 
 const LIMITS = {
   functionLines: 30,

@@ -37,6 +37,7 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 !/.devcontainer/.env.example
+!/.env.example
 
 # vercel
 .vercel
@@ -47,3 +48,8 @@ next-env.d.ts
 
 # Prevent concurrent E2E runs in the same checkout
 .e2e-lock/
+
+/src/shared/infrastructure/generated/
+/prototype/.proto/
+
+/prototype/dist-proto/

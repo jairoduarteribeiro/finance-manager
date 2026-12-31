@@ -1,0 +1,77 @@
+# Identity and Access
+
+This context governs who can sign in to Finance Manager and which areas each
+account can access.
+
+## Language
+
+<!-- markdownlint-disable MD036 -->
+
+**Account**
+
+A person's identity in Finance Manager. An account has a name, a **Username**,
+a **Contact Email**, a password, and an **Access Profile**.
+
+**Username**
+
+The unique sign-in identifier assigned when an **Account** is created.
+
+_Avoid_ name, display name.
+
+**Contact Email**
+
+The unique email address supplied by the **Administrator** when creating an
+**Account**.
+
+**Access Profile**
+
+The classification of an **Account** that determines which areas and actions are
+available. The profiles are **Administrator** and **User**.
+
+_Avoid_ role, access role.
+
+**Administrator**
+
+The **Access Profile** that can create **User** accounts and reset their
+passwords. The **Financial Workspace** is reserved for the **User** profile.
+
+**User**
+
+The **Access Profile** with access to the shared **Financial Workspace**.
+
+**Temporary Password**
+
+A system-issued password valid for up to 24 hours after account creation or a
+**Password Reset**. The account holder must replace it before entering the area
+for their **Access Profile**.
+
+**Password Reset**
+
+An **Administrator** operation that replaces a **User** account's password with a
+**Temporary Password** and ends its previous sessions.
+
+**Password Change**
+
+An operation in which the account holder sets their own password. It is required
+after a **Temporary Password** is issued and can be initiated after the first
+sign-in.
+
+**Second Factor**
+
+An additional verification required for **Administrator** accounts. It will be
+required for **User** accounts before they can access real financial data.
+
+**Recovery Code**
+
+A single-use code an **Administrator** can use to regain access to their
+**Account** after losing access to their **Second Factor**.
+
+**Administrative Recovery**
+
+The emergency operation that restores access when the sole **Administrator**
+cannot recover their **Account**. It ends previous sessions and requires the
+account holder to set a new password before returning to the administration panel.
+
+**Financial Workspace**
+
+The shared area for accounts with the **User** profile.

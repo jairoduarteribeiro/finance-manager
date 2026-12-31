@@ -91,5 +91,7 @@ export const dependencyPolicies = ({ anyPackage }) => [
   ...rootFilePolicies,
   ...appPolicies,
   ...packagePolicies,
-  ...(anyPackage ? [allowPackages({ file: { path: "src/**" } })] : []),
+  ...(anyPackage
+    ? [allowPackages({ file: { path: "test/{unit,integration}/**" } })]
+    : []),
 ];

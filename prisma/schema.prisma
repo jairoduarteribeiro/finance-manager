@@ -1,0 +1,121 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/shared/infrastructure/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AccessProfile {
+  admin
+  user
+}
+
+model User {
+  id                     String         @id
+  name                   String
+  email                  String         @unique
+  emailVerified          Boolean        @default(false)
+  image                  String?
+  username               String         @unique
+  displayUsername        String?
+  accessProfile          AccessProfile  @default(user)
+  temporaryPasswordUntil DateTime?
+  credentialVersion      Int            @default(0)
+  twoFactorEnabled       Boolean        @default(false)
+  createdAt              DateTime       @default(now())
+  updatedAt              DateTime       @updatedAt
+  sessions               Session[]
+  accounts               Account[]
+  twoFactors             TwoFactor[]
+  recoveryCodes          RecoveryCode[]
+}
+
+model Session {
+  id                String    @id
+  token             String    @unique
+  userId            String
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt         DateTime
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  ipAddress         String?
+  userAgent         String?
+  lastActivityAt    DateTime  @default(now())
+  mfaVerifiedAt     DateTime?
+  mfaRecoveryUntil  DateTime?
+  credentialVersion Int       @default(-1)
+
+  @@index([userId])
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@unique([providerId, accountId])
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+}
+
+model TwoFactor {
+  id                      String    @id
+  userId                  String    @unique
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  secret                  String
+  backupCodes             String
+  verified                Boolean?  @default(true)
+  failedVerificationCount Int       @default(0)
+  lockedUntil             DateTime?
+}
+
+model RecoveryCode {
+  digest String @id
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Attempt {
+  key           String   @id
+  count         Int
+  nextAllowedAt DateTime
+  expiresAt     DateTime
+
+  @@index([expiresAt])
+}
+
+model AuditEvent {
+  id        String   @id @default(uuid())
+  kind      String
+  actorId   String?
+  subjectId String?
+  success   Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}

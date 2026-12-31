@@ -13,6 +13,8 @@ run_checks() {
   git checkout-index --all --prefix="$snapshot/"
   ln -s "$PWD/node_modules" "$snapshot/node_modules"
   cd "$snapshot"
+  bun run lint:files
+  bun run db:generate
   bun run typecheck
   bun run test:unit
 }
@@ -33,8 +35,14 @@ command -v docker >/dev/null || fail "Docker not found. Commit from the devconta
 container=$(docker ps --quiet --filter "label=devcontainer.local_folder=$root" | head -n 1)
 [ -n "$container" ] || fail "start the devcontainer to commit: the checks run inside it."
 
+# Docker Desktop can prefix the bind source with /host_mnt.
 workspace=$(docker inspect --format \
-  "{{range .Mounts}}{{if eq .Source \"$root\"}}{{.Destination}}{{end}}{{end}}" \
+  '{{- $root := index .Config.Labels "devcontainer.local_folder" -}}
+   {{- range .Mounts -}}
+     {{- if eq .Source $root (print "/host_mnt" $root) -}}
+       {{- .Destination -}}
+     {{- end -}}
+   {{- end -}}' \
   "$container")
 [ -n "$workspace" ] || fail "this folder is not mounted in the devcontainer."
 

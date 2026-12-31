@@ -1,23 +1,25 @@
-import "server-only";
+import { PrismaPg } from "@prisma/adapter-pg";
 
-import { Pool } from "pg";
+import { PrismaClient } from "./generated/prisma/client";
 
-let pool: Pool | undefined;
+let client: PrismaClient | undefined;
 
-export function database(): Pool {
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString && process.env.PGHOST === "db") {
-    pool ??= new Pool({
-      host: process.env.PGHOST,
-      user: process.env.POSTGRES_USER,
-      password: process.env.POSTGRES_PASSWORD,
-      database: process.env.POSTGRES_DB,
-    });
-    return pool;
-  }
-  if (!connectionString) {
-    throw new Error("DATABASE_URL is required");
-  }
-  pool ??= new Pool({ connectionString, enableChannelBinding: true });
-  return pool;
+function connectionString() {
+  if (process.env.DATABASE_URL) return process.env.DATABASE_URL;
+  if (process.env.PGHOST !== "db") throw new Error("DATABASE_URL is required");
+  const url = new URL("postgresql://db:5432");
+  url.username = process.env.POSTGRES_USER ?? "";
+  url.password = process.env.POSTGRES_PASSWORD ?? "";
+  url.pathname = `/${process.env.POSTGRES_DB ?? ""}`;
+  return url.href;
+}
+
+export function database() {
+  client ??= new PrismaClient({
+    adapter: new PrismaPg({
+      connectionString: connectionString(),
+      enableChannelBinding: true,
+    }),
+  });
+  return client;
 }

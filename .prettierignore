@@ -17,3 +17,7 @@ CLAUDE.md
 # Third-party agent skills
 .agents/
 .claude/
+
+src/shared/infrastructure/generated
+prototype/dist-proto
+prototype/.proto

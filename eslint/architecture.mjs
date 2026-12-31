@@ -3,21 +3,26 @@ import boundaries from "eslint-plugin-boundaries";
 import { dependencyPolicies } from "./dependency-policies.mjs";
 
 const LAYERS = ["domain", "application", "infrastructure", "presentation"];
+const MODULE_ROOTS = [
+  "src/modules",
+  "test/unit/modules",
+  "test/integration/modules",
+];
 const SOURCE_EXTENSIONS = "{js,jsx,mjs,cjs,ts,tsx,mts,cts}";
 const SOURCE_FILES = [`src/**/*.${SOURCE_EXTENSIONS}`];
-const TEST_FILES = ["src/**/*.test.{ts,tsx}"];
+const TEST_FILES = ["test/{unit,integration}/**/*.test.{ts,tsx}"];
 const PURE_LAYER_FILES = [
   `src/{modules/*,shared}/{domain,application}/**/*.${SOURCE_EXTENSIONS}`,
 ];
 
 const elements = [
   ...LAYERS.flatMap((layer) => [
-    {
+    ...MODULE_ROOTS.map((root) => ({
       type: layer,
-      pattern: `src/modules/*/${layer}`,
+      pattern: `${root}/*/${layer}`,
       capture: ["module"],
       partialMatch: false,
-    },
+    })),
     {
       type: `shared-${layer}`,
       pattern: `src/shared/${layer}`,
@@ -57,7 +62,7 @@ const dependencies = (options) => [
 ];
 
 const layers = {
-  files: SOURCE_FILES,
+  files: [...SOURCE_FILES, ...TEST_FILES],
   plugins: { boundaries },
   settings: {
     "boundaries/elements": elements,
@@ -81,7 +86,6 @@ const layerTests = {
 // Time, randomness, network and configuration must reach the core through ports.
 const pureCore = {
   files: PURE_LAYER_FILES,
-  ignores: TEST_FILES,
   rules: {
     "no-restricted-globals": [
       "error",

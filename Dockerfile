@@ -16,6 +16,7 @@ RUN --mount=type=bind,source=package.json,target=package.json \
 
 FROM dependencies AS tests
 COPY --link --chown=1000:1000 . .
+RUN bun run db:generate
 CMD ["bun", "run", "test:coverage"]
 
 FROM dependencies AS browser-dependencies
@@ -27,12 +28,13 @@ USER node
 
 FROM browser-dependencies AS e2e
 COPY --link --chown=1000:1000 . .
+RUN bun run db:generate
 CMD ["bun", "run", "test:e2e"]
 
 FROM dependencies AS build
 ARG TARGETARCH
 COPY --link --chown=1000:1000 . .
-RUN mkdir .next
+RUN bun run db:generate && mkdir .next
 RUN --mount=type=cache,id=next-$TARGETARCH,target=/app/.next/cache,uid=1000,gid=1000,sharing=locked \
     NEXT_OUTPUT=standalone bun run build
 
@@ -49,5 +51,5 @@ COPY --link --from=build /app/public ./public
 USER 65532:65532
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s \
-    CMD ["/nodejs/bin/node", "-e", "fetch('http://127.0.0.1:' + process.env.PORT, { signal: AbortSignal.timeout(2000) }).then(r => { if (!r.ok) process.exitCode = 1 }).catch(() => { process.exitCode = 1 })"]
+    CMD ["/nodejs/bin/node", "-e", "fetch('http://127.0.0.1:' + process.env.PORT + '/healthz', { signal: AbortSignal.timeout(2000) }).then(r => { if (!r.ok) process.exitCode = 1 }).catch(() => { process.exitCode = 1 })"]
 CMD ["server.js"]
