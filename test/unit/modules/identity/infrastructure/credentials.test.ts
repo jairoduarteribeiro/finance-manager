@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { compromised } from "./credentials";
+import { compromised } from "@/modules/identity/infrastructure/credentials";
 
 const password = "Synthetic policy test password";
 const digest = createHash("sha1").update(password).digest("hex").toUpperCase();

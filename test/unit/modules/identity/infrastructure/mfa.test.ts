@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { MINUTE } from "../domain/policy";
-import { readChallenge, signChallenge } from "./mfa";
+import { MINUTE } from "@/modules/identity/domain/policy";
+import {
+  readChallenge,
+  signChallenge,
+} from "@/modules/identity/infrastructure/mfa";
 
 beforeEach(() =>
   vi.stubEnv("BETTER_AUTH_SECRET", "synthetic-challenge-signature-fixture"),

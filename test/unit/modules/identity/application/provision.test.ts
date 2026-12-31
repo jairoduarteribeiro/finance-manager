@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DAY } from "../domain/policy";
-import type { Access } from "./access";
-import { ProvisionAccounts } from "./provision";
+import { DAY } from "@/modules/identity/domain/policy";
+import type { Access } from "@/modules/identity/application/access";
+import { ProvisionAccounts } from "@/modules/identity/application/provision";
 
 const now = new Date("2026-01-01T10:00:00Z");
 const actor: Access = {

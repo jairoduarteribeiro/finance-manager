@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SetupMfa } from "./setup-mfa";
+import { SetupMfa } from "@/modules/identity/presentation/setup-mfa";
 
 const setup = {
   qr: "data:image/png;base64,ZW1wdHk=",

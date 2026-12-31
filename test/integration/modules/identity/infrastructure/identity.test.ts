@@ -10,32 +10,47 @@ import {
   vi,
 } from "vitest";
 import { database } from "@/shared/infrastructure/database";
-import type { Access } from "../application/access";
-import { ADMIN_FRESH, AUDIT_RETENTION, DAY, MINUTE } from "../domain/policy";
-import { accountWriter, credential, insertAccount } from "./account-store";
+import type { Access } from "@/modules/identity/application/access";
+import {
+  ADMIN_FRESH,
+  AUDIT_RETENTION,
+  DAY,
+  MINUTE,
+} from "@/modules/identity/domain/policy";
+import {
+  accountWriter,
+  credential,
+  insertAccount,
+} from "@/modules/identity/infrastructure/account-store";
 import {
   attempt,
   clearAttempts,
   pruneSecurityData,
   recordFailure,
   recordTotp,
-} from "./attempts";
-import { auth, withCredentialVersion } from "./auth";
+} from "@/modules/identity/infrastructure/attempts";
+import {
+  auth,
+  withCredentialVersion,
+} from "@/modules/identity/infrastructure/auth";
 import {
   digestCode,
   hashPassword,
   temporaryPassword,
   verifyPassword,
-} from "./credentials";
-import { login } from "./login";
+} from "@/modules/identity/infrastructure/credentials";
+import { login } from "@/modules/identity/infrastructure/login";
 import {
   completeMfa,
   enrollmentAllowed,
   readChallenge,
   recoverFactor,
-} from "./mfa";
-import { recoverAdministrator, seedAdministrator } from "./operator";
-import { getAccess } from "./sessions";
+} from "@/modules/identity/infrastructure/mfa";
+import {
+  recoverAdministrator,
+  seedAdministrator,
+} from "@/modules/identity/infrastructure/operator";
+import { getAccess } from "@/modules/identity/infrastructure/sessions";
 
 const password = "Synthetic account password for integration";
 const replacement = "Replacement password for integration only";

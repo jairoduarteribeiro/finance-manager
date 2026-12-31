@@ -3,8 +3,6 @@ import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
-const TESTS = "src/**/*.test.{ts,tsx}";
-const INTEGRATION_TESTS = "src/**/*.integration.test.{ts,tsx}";
 const COVERED_SOURCES =
   "src/{modules,shared}/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}";
 const MIN_COVERAGE = 90;
@@ -25,9 +23,8 @@ export default defineConfig({
         test: {
           name: "unit",
           environment: "jsdom",
-          include: [TESTS],
-          exclude: [INTEGRATION_TESTS],
-          setupFiles: ["./vitest.setup.ts"],
+          include: ["test/unit/**/*.test.{ts,tsx}"],
+          setupFiles: ["./test/unit/setup.ts"],
         },
       },
       {
@@ -36,10 +33,13 @@ export default defineConfig({
           fileParallelism: false,
           maxConcurrency: 1,
           environment: "node",
-          include: [INTEGRATION_TESTS],
+          include: ["test/integration/**/*.test.{ts,tsx}"],
           alias: {
             "server-only": fileURLToPath(
-              new URL("./test/stubs/server-only.ts", import.meta.url),
+              new URL(
+                "./test/integration/stubs/server-only.ts",
+                import.meta.url,
+              ),
             ),
           },
         },
@@ -49,12 +49,7 @@ export default defineConfig({
       provider: "istanbul",
       include: [COVERED_SOURCES],
       // Composition roots only wire dependencies: the e2e tests exercise them.
-      exclude: [
-        TESTS,
-        "**/*.d.{ts,mts,cts}",
-        "**/composition.ts",
-        "**/generated/**",
-      ],
+      exclude: ["**/*.d.{ts,mts,cts}", "**/composition.ts", "**/generated/**"],
       thresholds,
       reporter: ["text", "html", "json-summary"],
       reportOnFailure: true,

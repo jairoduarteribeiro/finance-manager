@@ -4,13 +4,13 @@ import {
   ADMIN_IDLE,
   SESSION_MAX,
   USER_IDLE,
-} from "../domain/policy";
+} from "@/modules/identity/domain/policy";
 import {
   destination,
   expired,
   freshAdministrator,
   type Access,
-} from "./access";
+} from "@/modules/identity/application/access";
 
 const now = new Date("2026-01-01T10:00:00Z");
 const before = (milliseconds: number) => new Date(now.getTime() - milliseconds);

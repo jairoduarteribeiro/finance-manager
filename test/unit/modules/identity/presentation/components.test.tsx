@@ -7,7 +7,7 @@ import {
   LoginFields,
   Panel,
   type FormState,
-} from "./components";
+} from "@/modules/identity/presentation/components";
 
 describe("identity forms", () => {
   it("labels credentials and attaches password guidance without changing the accessible input name", () => {

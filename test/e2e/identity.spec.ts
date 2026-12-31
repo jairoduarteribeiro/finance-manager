@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
-import { database } from "../src/shared/infrastructure/database";
-import { seedAdministrator } from "../src/modules/identity/infrastructure/operator";
+import { database } from "@/shared/infrastructure/database";
+import { seedAdministrator } from "@/modules/identity/infrastructure/operator";
 
 const ADMIN = "operadorprincipal";
 const MEMBER = "pessoaconvidada";

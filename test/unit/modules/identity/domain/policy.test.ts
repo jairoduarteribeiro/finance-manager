@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { accountDetails, normalizePassword, validPassword } from "./policy";
+import {
+  accountDetails,
+  normalizePassword,
+  validPassword,
+} from "@/modules/identity/domain/policy";
 
 const valid = {
   username: "testuser",

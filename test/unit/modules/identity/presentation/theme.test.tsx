@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { ThemePicker } from "./theme";
+import { ThemePicker } from "@/modules/identity/presentation/theme";
 
 afterEach(() => {
   vi.restoreAllMocks();

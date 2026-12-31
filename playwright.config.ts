@@ -8,7 +8,7 @@ const SCENARIO_TIMEOUT = 75_000;
 const isCI = Boolean(process.env.CI);
 
 export default defineConfig({
-  testDir: "./e2e",
+  testDir: "./test/e2e",
   testMatch: SPEC_FILES,
   fullyParallel: false,
   workers: 1,

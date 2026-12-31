@@ -44,10 +44,10 @@ requires updating the existing database credentials as well.
 | `bun run typecheck`        | Next.js route type generation and TypeScript                                                         |
 | `bun run format:check`     | Prettier with Tailwind class sorting. Run `bun run format` to apply fixes.                           |
 | `bun run test`             | Unit and integration tests. Run `bun run test:watch` while developing.                               |
-| `bun run test:unit`        | Colocated `*.test.ts(x)` files for domain logic, use cases, and components                           |
-| `bun run test:integration` | Colocated `*.integration.test.ts(x)` files for adapters that perform real I/O                        |
+| `bun run test:unit`        | Tests in `test/unit/` for domain logic, use cases, and components                                    |
+| `bun run test:integration` | Tests in `test/integration/` for adapters that perform real I/O                                      |
 | `bun run test:coverage`    | Unit and integration tests with Istanbul coverage                                                    |
-| `bun run test:e2e`         | Chromium tests in `e2e/**/*.spec.ts` against a production build on port 3100                         |
+| `bun run test:e2e`         | Chromium tests in `test/e2e/` against a production build on port 3100                                |
 
 The pre-commit hook applies ESLint and Prettier fixes to staged files, then
 runs the file linters, typechecks, and runs unit tests against the staged tree.
@@ -60,7 +60,7 @@ GitHub Actions requires formatting, code lint, file lint, typecheck, build,
 coverage, and end-to-end tests through the **Quality gate**. Unit, integration,
 and E2E suites must each contain tests. The combined Vitest run enforces a global
 minimum of 90% for statements, branches, functions, and lines across
-`src/modules` and `src/shared`, excluding tests, composition roots, and
+`src/modules` and `src/shared`, excluding composition roots and
 generated source. The workflow run's **Summary** shows totals and per-file
 coverage. Local runs also write an HTML report at `coverage/index.html`.
 

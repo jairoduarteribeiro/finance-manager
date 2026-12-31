@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Access } from "../application/access";
-import { beginMfa, verifyMfa } from "./mfa-next";
+import type { Access } from "@/modules/identity/application/access";
+import {
+  beginMfa,
+  verifyMfa,
+} from "@/modules/identity/infrastructure/mfa-next";
 
 const mocks = vi.hoisted(() => ({
   getAccess: vi.fn(),
@@ -28,7 +31,7 @@ vi.mock("next/headers", () => ({
       delete: mocks.removeCookie,
     }),
 }));
-vi.mock("./auth", () => ({
+vi.mock("@/modules/identity/infrastructure/auth", () => ({
   withCredentialVersion: mocks.withVersion,
   auth: () => ({
     verifyTOTP: mocks.verify,
@@ -36,14 +39,16 @@ vi.mock("./auth", () => ({
     getSession: mocks.getSession,
   }),
 }));
-vi.mock("./sessions", () => ({ getAccess: mocks.getAccess }));
-vi.mock("./attempts", () => ({
+vi.mock("@/modules/identity/infrastructure/sessions", () => ({
+  getAccess: mocks.getAccess,
+}));
+vi.mock("@/modules/identity/infrastructure/attempts", () => ({
   attempt: mocks.attempt,
   clearAttempts: mocks.clear,
   recordFailure: mocks.failure,
   recordTotp: mocks.recordTotp,
 }));
-vi.mock("./mfa", () => ({
+vi.mock("@/modules/identity/infrastructure/mfa", () => ({
   completeMfa: mocks.complete,
   readChallenge: mocks.challenge,
   enrollmentAllowed: mocks.enrollmentAllowed,
