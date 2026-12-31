@@ -15,3 +15,17 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Code Review
+
+Skip mechanical changes in the following paths during routine review.
+
+- Generated lockfiles (`.devcontainer/devcontainer-lock.json`, `skills-lock.json`, `bun.lock`).
+- Imported agent skills and their symlinks (`.agents/skills/**`, `.claude/skills/**`).
+- Generated Prisma client (`src/shared/infrastructure/generated/**`).
+- Build output and generated types (`.next/**`, `out/**`, `build/**`, `next-env.d.ts`, `**/*.tsbuildinfo`, `prototype/.proto/**`, `prototype/dist-proto/**`).
+- Test output (`coverage/**`, `playwright-report/**`, `test-results/**`, `blob-report/**`, `playwright/.cache/**`).
+
+Review changes to dependencies, provenance, executable behavior, or secret exposure even in these paths. Review application code, prototype source, tests, SQL migrations, and CI and deployment configuration as usual.
+
+Apply the checklist in [SECURITY.md](SECURITY.md) when reviewing security-sensitive changes.
