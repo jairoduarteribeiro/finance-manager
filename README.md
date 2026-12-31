@@ -16,16 +16,32 @@ cp .devcontainer/.env.example .devcontainer/.env
 Open the project in its dev container, or rebuild it if it is already open.
 Compose starts PostgreSQL and waits for an authenticated connection before
 starting `web`. The dev container installs the locked Bun dependencies, Git
-hooks, and Chromium with its system dependencies. Copy `.env.example` to
-`.env.local`, set the database URLs using your development credentials, and
-set `BETTER_AUTH_SECRET` to a random secret of at least 32 bytes. Run these
-commands inside `web`.
+hooks, and Chromium with its system dependencies. From the project root inside
+`web`, copy the application environment template on first setup.
+
+```bash
+cp .env.example .env.local
+```
+
+In `.env.local`, point both `DATABASE_URL` and `DATABASE_URL_UNPOOLED` to
+`db:5432` using the `POSTGRES_*` settings from `.devcontainer/.env`. Set
+`BETTER_AUTH_SECRET` to a random secret of at least 32 bytes. Pass `.env.local`
+explicitly to Bun so the Prisma migration receives `DATABASE_URL_UNPOOLED`.
 
 ```bash
 bun run db:generate
-bun run db:migrate
-bun dev
+bun --env-file=.env.local run db:migrate
 ```
+
+The migration creates the schema. To create the initial administrator, run the
+seed command in a private, interactive terminal. It prints a temporary
+password valid for 24 hours when it creates the account.
+
+```bash
+bun --env-file=.env.local run identity:operator seed admin admin@example.test "Administrator"
+```
+
+Start the application with `bun dev`.
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
@@ -161,6 +177,8 @@ serving traffic. An application rollback keeps the applied schema.
 After applying the initial migration, run one of these commands from a private,
 interactive terminal with the direct URL for the intended environment available
 as `DATABASE_URL_UNPOOLED`. Generate the Prisma client first.
+In the local Dev Container, use `bun --env-file=.env.local run` in place of
+`bun run` to load the database URL from `.env.local`.
 
 ```bash
 bun run identity:operator seed primaryoperator operator@example.test "Operator"
