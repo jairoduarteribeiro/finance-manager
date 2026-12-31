@@ -1,37 +1,56 @@
 "use client";
 
-import { useState } from "react";
+import { useSyncExternalStore } from "react";
 
 import { useMessages } from "./locale";
 
 const choices = ["system", "light", "dark"] as const;
 type Theme = (typeof choices)[number];
 
-function current(): Theme {
-  if (typeof document === "undefined") return "system";
+const listeners = new Set<() => void>();
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function getServerSnapshot(): Theme {
+  return "system";
+}
+
+function getSnapshot(): Theme {
   const theme = document.documentElement.dataset.theme;
   return theme === "light" || theme === "dark" ? theme : "system";
 }
 
+function applyTheme(theme: Theme) {
+  document.documentElement.dataset.theme = theme;
+  for (const listener of listeners) listener();
+  try {
+    localStorage.setItem("finance-theme", theme);
+  } catch {
+    /* The preference still applies in this tab. */
+  }
+}
+
 export function ThemePicker() {
   const { shell } = useMessages();
-  const [selected, setSelected] = useState<Theme>(current);
+  const selected = useSyncExternalStore(
+    subscribe,
+    getSnapshot,
+    getServerSnapshot,
+  );
   return (
     <label className="theme">
       <span>{shell.themeLabel}</span>
       <select
         value={selected}
-        suppressHydrationWarning
         onChange={(event) => {
           const theme =
             choices.find((item) => item === event.target.value) ?? "system";
-          setSelected(theme);
-          document.documentElement.dataset.theme = theme;
-          try {
-            localStorage.setItem("finance-theme", theme);
-          } catch {
-            /* The preference still applies in this tab. */
-          }
+          applyTheme(theme);
         }}
       >
         <option value="system">{shell.system}</option>

@@ -9,6 +9,7 @@ import {
   IdentityForm,
   Panel,
 } from "@/modules/identity/presentation/components";
+import { IssueRecoveryCodes } from "@/modules/identity/presentation/recovery-codes";
 import { getMessages } from "@/modules/identity/presentation/messages";
 import { createAction, logoutAction, resetAction } from "../actions";
 
@@ -17,7 +18,11 @@ function CreateAccount() {
   return (
     <section className="subpanel" aria-labelledby="create-heading">
       <h2 id="create-heading">{admin.createUser}</h2>
-      <IdentityForm action={createAction} label={admin.createUser}>
+      <IdentityForm
+        action={createAction}
+        label={admin.createUser}
+        reverifyHref={identityPaths.verifyMfa}
+      >
         <Field label={common.name} name="name" autoComplete="off" />
         <Field
           label={common.username}
@@ -57,6 +62,7 @@ function AccountList({
               action={resetAction}
               label={admin.resetPassword(account.name)}
               secondary
+              reverifyHref={identityPaths.verifyMfa}
             >
               <input type="hidden" name="userId" value={account.id} />
             </IdentityForm>
@@ -93,6 +99,20 @@ export async function AdminScreen() {
         <CreateAccount />
         <AccountList accounts={accounts} />
       </div>
+      <section
+        className="subpanel"
+        aria-labelledby="recovery-codes-heading"
+        style={{ marginTop: "1rem" }}
+      >
+        <h2 id="recovery-codes-heading">{admin.recoveryCodesTitle}</h2>
+        <IssueRecoveryCodes
+          url="/api/mfa/recovery-codes"
+          label={admin.regenerateRecoveryCodes}
+          description={admin.recoveryCodesDescription}
+          reverifyHref={identityPaths.verifyMfa}
+          secondary
+        />
+      </section>
     </div>
   );
 }

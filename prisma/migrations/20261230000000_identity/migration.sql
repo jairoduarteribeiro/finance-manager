@@ -2,7 +2,7 @@
 CREATE SCHEMA IF NOT EXISTS "public";
 
 -- CreateEnum
-CREATE TYPE "AccessRole" AS ENUM ('admin', 'user');
+CREATE TYPE "AccessProfile" AS ENUM ('admin', 'user');
 
 -- CreateTable
 CREATE TABLE "User" (
@@ -13,7 +13,7 @@ CREATE TABLE "User" (
     "image" TEXT,
     "username" TEXT NOT NULL,
     "displayUsername" TEXT,
-    "role" "AccessRole" NOT NULL DEFAULT 'user',
+    "accessProfile" "AccessProfile" NOT NULL DEFAULT 'user',
     "temporaryPasswordUntil" TIMESTAMP(3),
     "credentialVersion" INTEGER NOT NULL DEFAULT 0,
     "twoFactorEnabled" BOOLEAN NOT NULL DEFAULT false,
@@ -35,6 +35,7 @@ CREATE TABLE "Session" (
     "userAgent" TEXT,
     "lastActivityAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "mfaVerifiedAt" TIMESTAMP(3),
+    "mfaRecoveryUntil" TIMESTAMP(3),
     "credentialVersion" INTEGER NOT NULL DEFAULT -1,
 
     CONSTRAINT "Session_pkey" PRIMARY KEY ("id")
@@ -161,4 +162,23 @@ ALTER TABLE "RecoveryCode" ADD CONSTRAINT "RecoveryCode_userId_fkey" FOREIGN KEY
 
 
 -- The initial release supports only one administrator.
-CREATE UNIQUE INDEX "User_single_admin" ON "User" ("role") WHERE "role" = 'admin';
+CREATE UNIQUE INDEX "User_single_admin" ON "User" ("accessProfile") WHERE "accessProfile" = 'admin';
+
+-- Prevent a concurrent enrollment request from overwriting a verified factor secret.
+CREATE OR REPLACE FUNCTION prevent_verified_two_factor_overwrite()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF OLD."verified" = true AND (
+        NEW."verified" IS DISTINCT FROM true
+        OR NEW."secret" IS DISTINCT FROM OLD."secret"
+    ) THEN
+        RAISE EXCEPTION 'Verified two-factor secret cannot be overwritten';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER "TwoFactor_prevent_verified_overwrite"
+BEFORE UPDATE ON "TwoFactor"
+FOR EACH ROW
+EXECUTE FUNCTION prevent_verified_two_factor_overwrite();

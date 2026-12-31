@@ -16,43 +16,85 @@ export const identityPaths = {
   financialWorkspace: "/financial-workspace",
 } as const;
 
-export type Access = {
+export type SessionAccess = {
   sessionId: string;
   userId: string;
   credentialVersion: number;
   name: string;
-  role: "admin" | "user";
+  accessProfile: "admin" | "user";
   createdAt: Date;
   lastActivityAt: Date;
   temporaryPasswordUntil: Date | null;
   twoFactorEnabled: boolean;
   mfaVerifiedAt: Date | null;
+  mfaRecoveryUntil: Date | null;
+  recoveryCodeCount: number;
 };
 
-export function expired(access: Access, now: Date) {
-  const idleLimit = access.role === "admin" ? ADMIN_IDLE : USER_IDLE;
+export function expired(access: SessionAccess, now: Date) {
+  const idleLimit = access.accessProfile === "admin" ? ADMIN_IDLE : USER_IDLE;
   return (
     now.getTime() - access.createdAt.getTime() >= SESSION_MAX ||
-    now.getTime() - access.lastActivityAt.getTime() >= idleLimit
+    now.getTime() - access.lastActivityAt.getTime() >= idleLimit ||
+    (access.mfaRecoveryUntil !== null && access.mfaRecoveryUntil <= now)
   );
 }
 
-export function destination(access: Access, now: Date) {
+function adminDestination(access: SessionAccess) {
+  if (access.mfaRecoveryUntil || !access.twoFactorEnabled)
+    return identityPaths.setupMfa;
+  if (!access.mfaVerifiedAt) return identityPaths.verifyMfa;
+  return access.recoveryCodeCount === 0
+    ? identityPaths.setupMfa
+    : identityPaths.admin;
+}
+
+export function destination(access: SessionAccess, now: Date) {
   if (expired(access, now)) return identityPaths.signIn;
   if (access.temporaryPasswordUntil) {
     return access.temporaryPasswordUntil > now
       ? identityPaths.changePassword
       : identityPaths.signIn;
   }
-  if (access.role === "user") return identityPaths.financialWorkspace;
-  if (!access.twoFactorEnabled) return identityPaths.setupMfa;
-  return access.mfaVerifiedAt ? identityPaths.admin : identityPaths.verifyMfa;
+  if (access.accessProfile === "user") return identityPaths.financialWorkspace;
+  return adminDestination(access);
 }
 
-export function freshAdministrator(access: Access, now: Date) {
+export function canIssueRecoveryCodes(access: SessionAccess, now: Date) {
   return (
-    destination(access, now) === identityPaths.admin &&
+    !expired(access, now) &&
+    access.accessProfile === "admin" &&
+    !access.temporaryPasswordUntil &&
+    !access.mfaRecoveryUntil &&
+    access.twoFactorEnabled &&
     access.mfaVerifiedAt !== null &&
     now.getTime() - access.mfaVerifiedAt.getTime() < ADMIN_FRESH
   );
+}
+
+export function freshAdministrator(access: SessionAccess, now: Date) {
+  return (
+    destination(access, now) === identityPaths.admin &&
+    canIssueRecoveryCodes(access, now)
+  );
+}
+
+function adminPasswordRedirect(access: SessionAccess, now: Date) {
+  if (access.mfaRecoveryUntil) return identityPaths.access;
+  if (access.temporaryPasswordUntil) {
+    return access.twoFactorEnabled && !access.mfaVerifiedAt
+      ? identityPaths.verifyMfa
+      : null;
+  }
+  if (!access.twoFactorEnabled || access.recoveryCodeCount === 0)
+    return identityPaths.setupMfa;
+  return freshAdministrator(access, now) ? null : identityPaths.verifyMfa;
+}
+
+export function passwordChangeRedirect(access: SessionAccess, now: Date) {
+  if (access.temporaryPasswordUntil && access.temporaryPasswordUntil <= now)
+    return identityPaths.signIn;
+  return access.accessProfile === "admin"
+    ? adminPasswordRedirect(access, now)
+    : null;
 }

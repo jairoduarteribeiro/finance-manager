@@ -42,6 +42,32 @@ async function change(page: Page, temporary: string, password: string) {
   await page.getByRole("button", { name: "Salvar nova senha" }).click();
 }
 
+const ALLOWED_TEST_HOSTS = new Set([
+  "db-test",
+  "127.0.0.1",
+  "localhost",
+  "postgres",
+]);
+
+function assertTestDatabase() {
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) {
+    throw new Error("Run the E2E suite against its disposable test database.");
+  }
+  const parsed = new URL(databaseUrl);
+  if (
+    !ALLOWED_TEST_HOSTS.has(parsed.hostname) ||
+    !/^\/test_e2e_[a-f0-9]+$/.test(parsed.pathname)
+  ) {
+    throw new Error(
+      "Run the E2E suite against a dedicated test_e2e_<hex> database on a local test server.",
+    );
+  }
+}
+
+test.beforeAll(() => {
+  assertTestDatabase();
+});
 test.afterAll(async () => database().$disconnect());
 
 test("enforces account roles, first access, MFA and reset revocation", async ({
@@ -131,21 +157,39 @@ test("enforces account roles, first access, MFA and reset revocation", async ({
     await other.goto("/financial-workspace");
     await expect(other).toHaveURL("/admin");
 
+    await other.getByRole("button", { name: "Gerar novos códigos" }).click();
+    await expect(other.getByText("Códigos de recuperação")).toBeVisible();
+    const regeneratedCode = await other
+      .locator(".code-list code")
+      .first()
+      .innerText();
+
     const recovery = await browser.newPage();
     await recovery.goto("/recover-access");
     await recovery.getByLabel("Nome de usuário").fill(ADMIN);
     await recovery.getByLabel("Senha", { exact: true }).fill(ADMIN_PASSWORD);
-    await recovery
-      .getByLabel("Código de recuperação")
-      .fill(factor.recoveryCode);
+    await recovery.getByLabel("Código de recuperação").fill(regeneratedCode);
     await recovery
       .getByRole("button", { name: "Recuperar", exact: true })
       .click();
-    await expect(recovery).toHaveURL("/");
+    await expect(recovery).toHaveURL("/setup-mfa");
+    await recovery.goto("/admin");
+    await expect(recovery).toHaveURL("/setup-mfa");
+    await recovery.goto("/change-password");
+    await expect(recovery).toHaveURL("/setup-mfa");
     await other.reload();
     await expect(other).toHaveURL("/");
-    await login(recovery, ADMIN, ADMIN_PASSWORD);
-    await expect(recovery).toHaveURL("/setup-mfa");
+    await login(other, ADMIN, ADMIN_PASSWORD);
+    await expect(other).toHaveURL("/verify-mfa");
+    await recovery.getByLabel("Senha atual").fill(ADMIN_PASSWORD);
+    await recovery
+      .getByRole("button", { name: "Configurar autenticador" })
+      .click();
+    await expect(
+      recovery.getByRole("img", {
+        name: "QR code de configuração do autenticador",
+      }),
+    ).toBeVisible();
     await other.close();
     await recovery.close();
   });

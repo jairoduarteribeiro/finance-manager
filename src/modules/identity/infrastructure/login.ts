@@ -30,6 +30,8 @@ async function signIn(input: {
   const user = await database().user.findUnique({
     where: { username: input.name },
   });
+  if (user?.temporaryPasswordUntil && user.temporaryPasswordUntil <= new Date())
+    return null;
   const result = await withCredentialVersion(
     user?.credentialVersion ?? -1,
     () =>
@@ -38,11 +40,7 @@ async function signIn(input: {
         headers: input.headers,
       }),
   );
-  if (
-    !user ||
-    (user.temporaryPasswordUntil && user.temporaryPasswordUntil <= new Date())
-  )
-    return null;
+  if (!user) return null;
   await clearAttempts("login", input.name);
   return {
     proof:

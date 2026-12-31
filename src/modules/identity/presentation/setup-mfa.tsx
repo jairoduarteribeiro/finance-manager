@@ -3,35 +3,65 @@
 import { useActionState, type ReactNode } from "react";
 import { CodeField, Field, type FormState } from "./components";
 import { useMessages } from "./locale";
-import { isFormErrorCode } from "./messages";
+import {
+  IssueRecoveryCodes,
+  parseCodesResponse,
+  RecoveryCodesNotice,
+} from "./recovery-codes";
 
 type Action = (state: FormState, data: FormData) => Promise<FormState>;
+
+function SetupPrompt(props: {
+  setup: FormState;
+  begin: (form: FormData) => void;
+  starting: boolean;
+}) {
+  const { common, errors, mfa } = useMessages();
+  return (
+    <form action={props.begin} className="identity-form">
+      <Field
+        label={common.currentPassword}
+        name="password"
+        type="password"
+        autoComplete="current-password"
+      />
+      {props.setup.error && (
+        <p role="alert" className="form-error">
+          {errors[props.setup.error]}
+        </p>
+      )}
+      <button className="button" disabled={props.starting}>
+        {props.starting ? mfa.preparing : mfa.configure}
+      </button>
+    </form>
+  );
+}
 
 export function SetupMfa(props: {
   begin: Action;
   finish?: Action;
   finishUrl?: string;
+  recoveryCodesUrl?: string;
   accountLink?: ReactNode;
   configured?: boolean;
+  needsRecoveryCodes?: boolean;
 }) {
-  const { common, errors, mfa } = useMessages();
+  const { mfa } = useMessages();
   const [setup, begin, starting] = useActionState(props.begin, {});
   const finishAction = props.finish ?? bindSetup(props.finishUrl);
   const [done, finish, verifying] = useActionState(finishAction, {});
   if (done.codes)
     return (
-      <div className="notice" role="status">
-        <strong>{mfa.recoveryCodes}</strong>
-        <p>{mfa.recoveryCodesInstructions}</p>
-        <ul className="code-list">
-          {done.codes.map((code) => (
-            <li key={code}>
-              <code>{code}</code>
-            </li>
-          ))}
-        </ul>
-        {props.accountLink}
-      </div>
+      <RecoveryCodesNotice codes={done.codes} accountLink={props.accountLink} />
+    );
+  if (props.needsRecoveryCodes && props.recoveryCodesUrl)
+    return (
+      <IssueRecoveryCodes
+        url={props.recoveryCodesUrl}
+        label={mfa.generateRecoveryCodes}
+        description={mfa.recoveryCodesPending}
+        accountLink={props.accountLink}
+      />
     );
   if (props.configured)
     return (
@@ -48,24 +78,7 @@ export function SetupMfa(props: {
         pending={verifying}
       />
     );
-  return (
-    <form action={begin} className="identity-form">
-      <Field
-        label={common.currentPassword}
-        name="password"
-        type="password"
-        autoComplete="current-password"
-      />
-      {setup.error && (
-        <p role="alert" className="form-error">
-          {errors[setup.error]}
-        </p>
-      )}
-      <button className="button" disabled={starting}>
-        {starting ? mfa.preparing : mfa.configure}
-      </button>
-    </form>
-  );
+  return <SetupPrompt setup={setup} begin={begin} starting={starting} />;
 }
 
 function ConfirmForm(props: {
@@ -109,7 +122,7 @@ async function confirmSetup(
   try {
     const response = await fetch(url, { method: "POST", body: code });
     const data: unknown = await response.json();
-    return parseSetup(data);
+    return parseCodesResponse(data, "mfaConfirmationFailed");
   } catch {
     return { error: "connectionFailed" };
   }
@@ -117,19 +130,4 @@ async function confirmSetup(
 
 function bindSetup(url: string | undefined): Action {
   return async (_state, form) => confirmSetup(url, form);
-}
-
-function parseSetup(data: unknown): FormState {
-  if (!data || typeof data !== "object")
-    return { error: "mfaConfirmationFailed" };
-  if ("codes" in data && Array.isArray(data.codes)) {
-    return {
-      codes: data.codes.filter(
-        (item): item is string => typeof item === "string",
-      ),
-    };
-  }
-  if ("error" in data && isFormErrorCode(data.error))
-    return { error: data.error };
-  return { error: "mfaConfirmationFailed" };
 }

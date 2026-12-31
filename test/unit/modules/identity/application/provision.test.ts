@@ -1,20 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DAY } from "@/modules/identity/domain/policy";
-import type { Access } from "@/modules/identity/application/access";
+import { ADMIN_FRESH, DAY } from "@/modules/identity/domain/policy";
+import type { SessionAccess } from "@/modules/identity/application/access";
 import { ProvisionAccounts } from "@/modules/identity/application/provision";
 
 const now = new Date("2026-01-01T10:00:00Z");
-const actor: Access = {
+const actor: SessionAccess = {
   sessionId: "session",
   userId: "admin",
   name: "Ana",
   credentialVersion: 0,
-  role: "admin",
+  accessProfile: "admin",
   createdAt: now,
   lastActivityAt: now,
   temporaryPasswordUntil: null,
   twoFactorEnabled: true,
   mfaVerifiedAt: now,
+  mfaRecoveryUntil: null,
+  recoveryCodeCount: 8,
 };
 const details = {
   username: "testmember",
@@ -67,7 +69,7 @@ describe("temporary password issuance", () => {
       provision.create({ ...actor, mfaVerifiedAt: null }, details),
     ).rejects.toThrow("secondFactorRequired");
     await expect(
-      provision.reset({ ...actor, role: "user" }, "member"),
+      provision.reset({ ...actor, accessProfile: "user" }, "member"),
     ).rejects.toThrow("secondFactorRequired");
     expect(hash).not.toHaveBeenCalled();
     expect(writer.create).not.toHaveBeenCalled();
@@ -90,6 +92,18 @@ describe("password change", () => {
       expect(writer.change).not.toHaveBeenCalled();
     },
   );
+
+  it("requires a fresh administrator factor for voluntary password changes", async () => {
+    const stale = {
+      ...actor,
+      mfaVerifiedAt: new Date(now.getTime() - ADMIN_FRESH),
+    };
+    await expect(
+      provision.change(stale, previous, replacement),
+    ).rejects.toThrow("secondFactorRequired");
+    expect(compromised).not.toHaveBeenCalled();
+    expect(writer.change).not.toHaveBeenCalled();
+  });
 
   it("refuses breached passwords and propagates outages without writing", async () => {
     compromised

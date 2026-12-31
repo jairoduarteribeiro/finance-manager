@@ -29,7 +29,7 @@ export async function seedAdministrator(
     await store.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtext('finance-manager:seed-admin'))`;
     if (
       await store.user.findFirst({
-        where: { role: "admin" },
+        where: { accessProfile: "admin" },
         select: { id: true },
       })
     )
@@ -37,7 +37,7 @@ export async function seedAdministrator(
     const subjectId = await insertAccount(store, {
       details,
       secret,
-      role: "admin",
+      accessProfile: "admin",
     });
     await store.auditEvent.create({
       data: { kind: "admin.seeded", subjectId },
@@ -52,7 +52,7 @@ export async function recoverAdministrator(resetFactor: boolean) {
   const { password, secret } = await issueTemporary();
   await database().$transaction(async (store) => {
     const { id } = await store.user.findFirstOrThrow({
-      where: { role: "admin" },
+      where: { accessProfile: "admin" },
       select: { id: true },
     });
     await lockAccount(store, id);

@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: finance-manager-production
+  group: finance-manager-security-retention
   cancel-in-progress: false
 
 jobs:

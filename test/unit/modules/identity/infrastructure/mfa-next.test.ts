@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Access } from "@/modules/identity/application/access";
+import type { SessionAccess } from "@/modules/identity/application/access";
 import {
   beginMfa,
+  regenerateRecoveryCodes,
   verifyMfa,
 } from "@/modules/identity/infrastructure/mfa-next";
 
@@ -15,9 +16,16 @@ const mocks = vi.hoisted(() => ({
   challenge: vi.fn(),
   recordTotp: vi.fn(),
   complete: vi.fn(),
+  issueCodes: vi.fn(),
   clear: vi.fn(),
   failure: vi.fn(),
   removeCookie: vi.fn(),
+  withMfaLock: vi.fn(
+    async <Result>(_userId: string, work: () => Promise<Result>) => ({
+      acquired: true as const,
+      value: await work(),
+    }),
+  ),
   request: new Headers({ cookie: "test-request-cookie" }),
   withVersion: vi.fn(<Result>(_version: number, work: () => Result) => work()),
 }));
@@ -47,25 +55,29 @@ vi.mock("@/modules/identity/infrastructure/attempts", () => ({
   clearAttempts: mocks.clear,
   recordFailure: mocks.failure,
   recordTotp: mocks.recordTotp,
+  withMfaLock: mocks.withMfaLock,
 }));
 vi.mock("@/modules/identity/infrastructure/mfa", () => ({
   completeMfa: mocks.complete,
+  issueRecoveryCodes: mocks.issueCodes,
   readChallenge: mocks.challenge,
   enrollmentAllowed: mocks.enrollmentAllowed,
 }));
 
 const now = new Date();
-const actor: Access = {
+const actor: SessionAccess = {
   userId: "test-admin",
   sessionId: "test-session",
   credentialVersion: 3,
   name: "Test",
-  role: "admin",
+  accessProfile: "admin",
   createdAt: now,
   lastActivityAt: now,
   temporaryPasswordUntil: null,
   twoFactorEnabled: true,
   mfaVerifiedAt: null,
+  mfaRecoveryUntil: null,
+  recoveryCodeCount: 8,
 };
 const code = "123456";
 const password = "Synthetic password for MFA";
@@ -78,6 +90,16 @@ beforeEach(() => {
   mocks.getSession.mockResolvedValue({ session: { token: "test-token" } });
   mocks.recordTotp.mockResolvedValue(true);
   mocks.complete.mockResolvedValue([]);
+  mocks.issueCodes.mockResolvedValue(["new-code"]);
+  mocks.withMfaLock.mockImplementation(
+    async <Result>(_userId: string, work: () => Promise<Result>) => ({
+      acquired: true as const,
+      value: await work(),
+    }),
+  );
+  mocks.withVersion.mockImplementation(
+    <Result>(_version: number, work: () => Result) => work(),
+  );
 });
 
 describe("Next MFA enrollment", () => {
@@ -89,6 +111,10 @@ describe("Next MFA enrollment", () => {
     const data = await beginMfa(password);
     expect(data.setupKey).toBe("FIXTURE");
     expect(data.qr).toMatch(/^data:image\/png;base64,/);
+    expect(mocks.withMfaLock).toHaveBeenCalledWith(
+      actor.userId,
+      expect.any(Function),
+    );
     expect(mocks.withVersion).toHaveBeenCalledWith(
       actor.credentialVersion,
       expect.any(Function),
@@ -97,6 +123,12 @@ describe("Next MFA enrollment", () => {
       headers: mocks.request,
       body: { password },
     });
+  });
+
+  it("rejects concurrent enrollment requests when the per-account lock is busy", async () => {
+    mocks.withMfaLock.mockResolvedValueOnce({ acquired: false } as never);
+    await expect(beginMfa(password)).rejects.toThrow("tryAgainLater");
+    expect(mocks.enable).not.toHaveBeenCalled();
   });
 
   it("rejects a weak current password, unavailable enrollment, and exhausted attempts", async () => {
@@ -164,11 +196,28 @@ describe("Next MFA verification", () => {
     await expect(verifyMfa(code, true)).rejects.toThrow("mfaSetupUnavailable");
     mocks.getAccess.mockResolvedValueOnce(null);
     await expect(verifyMfa(code, false)).rejects.toThrow("mfaSignInRequired");
-    mocks.getAccess.mockResolvedValueOnce({ ...actor, role: "user" });
+    mocks.getAccess.mockResolvedValueOnce({ ...actor, accessProfile: "user" });
+    await expect(verifyMfa(code, false)).rejects.toThrow("mfaSetupUnavailable");
+    mocks.getAccess.mockResolvedValueOnce({
+      ...actor,
+      mfaRecoveryUntil: new Date(now.getTime() + 60_000),
+    });
     await expect(verifyMfa(code, false)).rejects.toThrow("mfaSetupUnavailable");
     mocks.attempt.mockResolvedValueOnce(false);
     await expect(verifyMfa(code, false)).rejects.toThrow("signInFailed");
+    mocks.withMfaLock.mockResolvedValueOnce({ acquired: false } as never);
+    await expect(verifyMfa(code, false)).rejects.toThrow("tryAgainLater");
     expect(mocks.verify).not.toHaveBeenCalled();
+  });
+
+  it("issues recovery codes only for an authenticated session", async () => {
+    await expect(regenerateRecoveryCodes()).resolves.toEqual(["new-code"]);
+    expect(mocks.issueCodes).toHaveBeenCalledWith({
+      access: actor,
+      token: "test-token",
+    });
+    mocks.getAccess.mockResolvedValueOnce(null);
+    await expect(regenerateRecoveryCodes()).rejects.toThrow("signInRequired");
   });
 
   it.each([

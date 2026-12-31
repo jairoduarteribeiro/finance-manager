@@ -5,16 +5,20 @@ import {
   normalizePassword,
   validPassword,
 } from "../domain/policy";
-import { freshAdministrator, type Access } from "./access";
+import { freshAdministrator, type SessionAccess } from "./access";
 
 type Details = NonNullable<ReturnType<typeof accountDetails>>;
 type Temporary = { hash: string; expiresAt: Date };
 
 export type AccountWriter = {
-  create(details: Details, secret: Temporary, actor: Access): Promise<void>;
-  reset(userId: string, secret: Temporary, actor: Access): Promise<void>;
+  create(
+    details: Details,
+    secret: Temporary,
+    actor: SessionAccess,
+  ): Promise<void>;
+  reset(userId: string, secret: Temporary, actor: SessionAccess): Promise<void>;
   change(input: {
-    actor: Access;
+    actor: SessionAccess;
     current: string;
     replacement: string;
   }): Promise<boolean>;
@@ -31,7 +35,10 @@ type Ports = {
 export class ProvisionAccounts {
   constructor(private readonly ports: Ports) {}
 
-  async create(actor: Access, input: Parameters<typeof accountDetails>[0]) {
+  async create(
+    actor: SessionAccess,
+    input: Parameters<typeof accountDetails>[0],
+  ) {
     const details = accountDetails(input);
     if (!details) throw new IdentityError("invalidAccountDetails");
     this.authorize(actor);
@@ -40,14 +47,17 @@ export class ProvisionAccounts {
     return password;
   }
 
-  async reset(actor: Access, userId: string) {
+  async reset(actor: SessionAccess, userId: string) {
     this.authorize(actor);
     const { password, secret } = await this.temporary();
     await this.ports.writer.reset(userId, secret, actor);
     return password;
   }
 
-  async change(actor: Access, current: string, replacement: string) {
+  async change(actor: SessionAccess, current: string, replacement: string) {
+    if (this.needsFreshFactor(actor)) {
+      throw new IdentityError("secondFactorRequired");
+    }
     const password = normalizePassword(replacement);
     const previous = normalizePassword(current);
     if (!validPassword(previous))
@@ -66,7 +76,15 @@ export class ProvisionAccounts {
     if (!changed) throw new IdentityError("passwordChangeFailed");
   }
 
-  private authorize(actor: Access) {
+  private needsFreshFactor(actor: SessionAccess) {
+    return (
+      actor.accessProfile === "admin" &&
+      !actor.temporaryPasswordUntil &&
+      !freshAdministrator(actor, this.ports.now())
+    );
+  }
+
+  private authorize(actor: SessionAccess) {
     if (!freshAdministrator(actor, this.ports.now())) {
       throw new IdentityError("secondFactorRequired");
     }

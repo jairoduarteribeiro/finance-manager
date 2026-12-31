@@ -86,7 +86,7 @@ export async function recoverAction(_state: FormState, form: FormData) {
       field(form, "password"),
       field(form, "code"),
     );
-    return identityPaths.signIn;
+    return identityPaths.setupMfa;
   });
 }
 

@@ -16,7 +16,10 @@ function connectionString() {
 
 export function database() {
   client ??= new PrismaClient({
-    adapter: new PrismaPg({ connectionString: connectionString() }),
+    adapter: new PrismaPg({
+      connectionString: connectionString(),
+      enableChannelBinding: true,
+    }),
   });
   return client;
 }

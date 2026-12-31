@@ -1,24 +1,32 @@
 import { Prisma } from "@/shared/infrastructure/generated/prisma/client";
 import { database } from "@/shared/infrastructure/database";
 
-import { expired, type Access } from "../application/access";
+import { expired, type SessionAccess } from "../application/access";
 import { auth } from "./auth";
 
 type Transaction = Prisma.TransactionClient;
 const sessionWithUser = {
-  include: { user: true },
+  include: {
+    user: {
+      include: {
+        _count: { select: { recoveryCodes: true } },
+      },
+    },
+  },
 } satisfies Prisma.SessionDefaultArgs;
 type StoredSession = Prisma.SessionGetPayload<typeof sessionWithUser>;
 
-function toAccess(row: StoredSession): Access | null {
+function toAccess(row: StoredSession): SessionAccess | null {
   if (row.credentialVersion !== row.user.credentialVersion) return null;
   return {
     sessionId: row.id,
     userId: row.userId,
     name: row.user.name,
-    role: row.user.role,
+    accessProfile: row.user.accessProfile,
     credentialVersion: row.credentialVersion,
     mfaVerifiedAt: row.mfaVerifiedAt,
+    mfaRecoveryUntil: row.mfaRecoveryUntil,
+    recoveryCodeCount: row.user._count.recoveryCodes,
     createdAt: row.createdAt,
     lastActivityAt: row.lastActivityAt,
     temporaryPasswordUntil: row.user.temporaryPasswordUntil,
@@ -31,9 +39,15 @@ async function currentAccess(store: Transaction, id: string) {
     where: { id },
     ...sessionWithUser,
   });
-  if (!row || row.expiresAt <= new Date()) return null;
+  const now = new Date();
+  if (
+    !row ||
+    row.expiresAt <= now ||
+    (row.mfaRecoveryUntil && row.mfaRecoveryUntil <= now)
+  )
+    return null;
   const access = toAccess(row);
-  return access && !expired(access, new Date()) ? access : null;
+  return access && !expired(access, now) ? access : null;
 }
 
 export async function getAccess(headers: Headers) {
@@ -51,7 +65,7 @@ export async function getAccess(headers: Headers) {
   return alive.count ? access : null;
 }
 
-export async function lockedAccess(store: Transaction, actor: Access) {
+export async function lockedAccess(store: Transaction, actor: SessionAccess) {
   await lockAccount(store, actor.userId);
   return currentAccess(store, actor.sessionId);
 }

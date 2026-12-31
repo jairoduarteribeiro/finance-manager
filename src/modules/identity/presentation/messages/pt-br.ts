@@ -7,6 +7,7 @@ type FormErrorCode =
   | "invalidOrigin"
   | "mfaConfirmationFailed"
   | "mfaCodeRequired"
+  | "recoveryCodesFailed"
   | "connectionFailed";
 
 export const ptBR = {
@@ -68,6 +69,10 @@ export const ptBR = {
     verify: "Confirmar segundo fator",
     changePassword: "Trocar minha senha",
     dashboard: "Ir ao painel",
+    recoveryCodesTitle: "Códigos de recuperação",
+    recoveryCodesDescription:
+      "Gere novos códigos offline caso tenha perdido ou usado os anteriores. Os códigos antigos serão invalidados.",
+    regenerateRecoveryCodes: "Gerar novos códigos",
   },
   financialWorkspace: {
     title: "Área financeira",
@@ -86,6 +91,10 @@ export const ptBR = {
     recoveryCodes: "Códigos de recuperação",
     recoveryCodesInstructions:
       "Guarde estes códigos offline. Cada código pode ser usado uma vez.",
+    recoveryCodesPending:
+      "Seu autenticador já foi verificado. Gere seus códigos de recuperação para concluir.",
+    generateRecoveryCodes: "Gerar códigos de recuperação",
+    generatingRecoveryCodes: "Gerando…",
     configured: "Seu autenticador está configurado.",
     preparing: "Preparando…",
     configure: "Configurar autenticador",
@@ -124,6 +133,7 @@ export const ptBR = {
     invalidOrigin: "Origem inválida.",
     mfaConfirmationFailed: "Não foi possível confirmar o autenticador.",
     mfaCodeRequired: "Informe o código do autenticador.",
+    recoveryCodesFailed: "Não foi possível gerar os códigos de recuperação.",
     connectionFailed: "Falha na conexão. Tente novamente.",
   } satisfies Record<FormErrorCode, string>,
 };

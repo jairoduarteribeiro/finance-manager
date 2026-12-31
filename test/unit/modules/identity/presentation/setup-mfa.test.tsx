@@ -124,4 +124,58 @@ describe("MFA enrollment UI", () => {
     );
     expect(fetch).not.toHaveBeenCalled();
   });
+
+  it("allows issuing initial recovery codes without resetting a verified factor", async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValue(Response.json({ codes: ["issued-code-one"] }));
+    vi.stubGlobal("fetch", fetch);
+    render(
+      <SetupMfa
+        begin={vi.fn()}
+        configured
+        needsRecoveryCodes
+        recoveryCodesUrl="/api/mfa/recovery-codes"
+        accountLink={<a href="#dashboard">Ir ao painel</a>}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Gerar códigos de recuperação" }),
+    );
+    expect((await screen.findByRole("status")).textContent).toContain(
+      "issued-code-one",
+    );
+    expect(fetch).toHaveBeenCalledWith("/api/mfa/recovery-codes", {
+      method: "POST",
+    });
+  });
+
+  it("shows recovery-code errors and handles network outages", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(Response.json({ error: "secondFactorRequired" }))
+        .mockRejectedValueOnce(new Error("offline")),
+    );
+    render(
+      <SetupMfa
+        begin={vi.fn()}
+        needsRecoveryCodes
+        recoveryCodesUrl="/api/mfa/recovery-codes"
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Gerar códigos de recuperação" }),
+    );
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Confirme o segundo fator",
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Gerar códigos de recuperação" }),
+    );
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Falha na conexão",
+    );
+  });
 });

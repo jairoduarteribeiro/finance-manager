@@ -4,8 +4,10 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import {
   access,
+  hasVerifiedTwoFactor,
   identityPaths,
   goToAccount,
+  passwordChangeRedirect,
 } from "@/modules/identity/composition";
 import {
   CodeField,
@@ -69,7 +71,11 @@ function ChangePassword(props: { temporary: boolean }) {
       title={passwordChange.title}
       description={props.temporary ? passwordChange.temporaryPrompt : undefined}
     >
-      <IdentityForm action={changeAction} label={passwordChange.submit}>
+      <IdentityForm
+        action={changeAction}
+        label={passwordChange.submit}
+        reverifyHref={props.temporary ? undefined : identityPaths.verifyMfa}
+      >
         <Field
           label={
             props.temporary ? common.temporaryPassword : common.currentPassword
@@ -112,17 +118,34 @@ async function Screen({ params }: ScreenProps) {
   notFound();
 }
 
+async function enrollmentState(
+  actor: NonNullable<Awaited<ReturnType<typeof access>>>,
+) {
+  const recoveryActive = Boolean(
+    actor.mfaRecoveryUntil && actor.mfaRecoveryUntil > new Date(),
+  );
+  const verified =
+    actor.twoFactorEnabled &&
+    (!recoveryActive || (await hasVerifiedTwoFactor(actor.userId)));
+  const needsRecoveryCodes =
+    verified && (recoveryActive || actor.recoveryCodeCount === 0);
+  return { configured: verified && !needsRecoveryCodes, needsRecoveryCodes };
+}
+
 async function Enrollment() {
   const { mfa, admin } = getMessages();
   const actor = await access();
-  if (!actor || actor.role !== "admin" || actor.temporaryPasswordUntil)
+  if (!actor || actor.accessProfile !== "admin" || actor.temporaryPasswordUntil)
     redirect(identityPaths.access);
+  const state = await enrollmentState(actor);
   return (
     <Panel title={mfa.setupTitle} description={mfa.setupDescription}>
       <SetupMfa
-        configured={actor.twoFactorEnabled}
+        configured={state.configured}
+        needsRecoveryCodes={state.needsRecoveryCodes}
         begin={enrollAction}
         finishUrl="/api/mfa/enroll"
+        recoveryCodesUrl="/api/mfa/recovery-codes"
         accountLink={
           <Link href={identityPaths.admin} className="text-link">
             {admin.dashboard}
@@ -137,20 +160,15 @@ async function Enrollment() {
 async function PasswordScreen() {
   const actor = await access();
   if (!actor) redirect(identityPaths.signIn);
-  if (
-    actor.temporaryPasswordUntil &&
-    actor.temporaryPasswordUntil <= new Date()
-  )
-    redirect(identityPaths.signIn);
-  if (actor.role === "admin" && actor.twoFactorEnabled && !actor.mfaVerifiedAt)
-    redirect(identityPaths.verifyMfa);
+  const target = passwordChangeRedirect(actor, new Date());
+  if (target) redirect(target);
   return <ChangePassword temporary={!!actor.temporaryPasswordUntil} />;
 }
 
 async function FinancialWorkspace() {
   const { financialWorkspace, passwordChange } = getMessages();
   const actor = await access();
-  if (!actor || actor.role !== "user" || actor.temporaryPasswordUntil)
+  if (!actor || actor.accessProfile !== "user" || actor.temporaryPasswordUntil)
     redirect(identityPaths.access);
   return (
     <Panel

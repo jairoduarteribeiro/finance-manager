@@ -10,7 +10,7 @@ import {
   vi,
 } from "vitest";
 import { database } from "@/shared/infrastructure/database";
-import type { Access } from "@/modules/identity/application/access";
+import type { SessionAccess } from "@/modules/identity/application/access";
 import {
   ADMIN_FRESH,
   AUDIT_RETENTION,
@@ -28,6 +28,7 @@ import {
   pruneSecurityData,
   recordFailure,
   recordTotp,
+  withMfaLock,
 } from "@/modules/identity/infrastructure/attempts";
 import {
   auth,
@@ -43,6 +44,8 @@ import { login } from "@/modules/identity/infrastructure/login";
 import {
   completeMfa,
   enrollmentAllowed,
+  hasVerifiedTwoFactor,
+  issueRecoveryCodes,
   readChallenge,
   recoverFactor,
 } from "@/modules/identity/infrastructure/mfa";
@@ -99,18 +102,21 @@ afterEach(() => vi.useRealTimers());
 
 const issued = () => ({ hash: digest, expiresAt: new Date(Date.now() + DAY) });
 
-async function account(role: Access["role"], fields = {}) {
-  const details = role === "admin" ? adminDetails : memberDetails;
+async function account(
+  accessProfile: SessionAccess["accessProfile"],
+  fields = {},
+) {
+  const details = accessProfile === "admin" ? adminDetails : memberDetails;
   const userId = await insertAccount(database(), {
     details,
-    role,
+    accessProfile,
     secret: issued(),
   });
   return database().user.update({
     where: { id: userId },
     data: {
       temporaryPasswordUntil: null,
-      twoFactorEnabled: role === "admin",
+      twoFactorEnabled: accessProfile === "admin",
       ...fields,
     },
   });
@@ -129,16 +135,21 @@ async function session(user: Awaited<ReturnType<typeof account>>, fields = {}) {
       ...fields,
     },
   });
-  const access: Access = {
+  const recoveryCodeCount = await database().recoveryCode.count({
+    where: { userId: user.id },
+  });
+  const access: SessionAccess = {
     sessionId: row.id,
     userId: row.userId,
     name: user.name,
-    role: user.role,
+    accessProfile: user.accessProfile,
     createdAt: row.createdAt,
     lastActivityAt: row.lastActivityAt,
     temporaryPasswordUntil: user.temporaryPasswordUntil,
     credentialVersion: row.credentialVersion,
     mfaVerifiedAt: row.mfaVerifiedAt,
+    mfaRecoveryUntil: row.mfaRecoveryUntil,
+    recoveryCodeCount,
     twoFactorEnabled: user.twoFactorEnabled,
   };
   return { row, access };
@@ -175,15 +186,23 @@ async function authCookie(username: string) {
   return new Headers({ cookie });
 }
 
+async function addRecoveryCodes(userId: string) {
+  await database().recoveryCode.create({
+    data: { userId, digest: digestCode(temporaryPassword()) },
+  });
+}
+
 describe("account and session persistence", () => {
   it("creates a member and records the issuing administrator", async () => {
-    const { access } = await session(await account("admin"));
+    const admin = await account("admin");
+    await addRecoveryCodes(admin.id);
+    const { access } = await session(admin);
     const initial = issued();
     await accountWriter.create(memberDetails, initial, access);
     const member = await database().user.findUniqueOrThrow({
       where: { username: memberDetails.username },
     });
-    expect(member.role).toBe("user");
+    expect(member.accessProfile).toBe("user");
     expect(member.temporaryPasswordUntil).toEqual(initial.expiresAt);
     expect(await storedCredential(member.id)).toBe(digest);
     expect(await database().auditEvent.findFirst()).toMatchObject({
@@ -195,6 +214,7 @@ describe("account and session persistence", () => {
 
   it("rejects a stale or missing admin session and protects the admin from member resets", async () => {
     const admin = await account("admin");
+    await addRecoveryCodes(admin.id);
     const fresh = await session(admin);
     const stale = await session(admin, {
       mfaVerifiedAt: new Date(Date.now() - ADMIN_FRESH),
@@ -213,7 +233,9 @@ describe("account and session persistence", () => {
   });
 
   it("invalidates the user's sessions and pending challenges atomically on reset", async () => {
-    const admin = await session(await account("admin"));
+    const adminUser = await account("admin");
+    await addRecoveryCodes(adminUser.id);
+    const admin = await session(adminUser);
     const member = await account("user");
     const previous = await session(member);
     await challenge(member.id);
@@ -279,14 +301,25 @@ describe("account and session persistence", () => {
     const expired = await session(
       await account("user", { temporaryPasswordUntil: new Date(0) }),
     );
-    const stale = await session(await account("admin"), {
+    const admin = await account("admin");
+    await addRecoveryCodes(admin.id);
+    const stale = await session(admin, {
       mfaVerifiedAt: null,
     });
-    for (const { access } of [expired, stale]) {
-      await expect(
-        accountWriter.change({ actor: access, current: password, replacement }),
-      ).resolves.toBe(false);
-    }
+    await expect(
+      accountWriter.change({
+        actor: expired.access,
+        current: password,
+        replacement,
+      }),
+    ).resolves.toBe(false);
+    await expect(
+      accountWriter.change({
+        actor: stale.access,
+        current: password,
+        replacement,
+      }),
+    ).rejects.toThrow("secondFactorRequired");
     expect(await storedCredential(stale.access.userId)).toBe(digest);
   });
 
@@ -296,7 +329,7 @@ describe("account and session persistence", () => {
     await expect(getAccess(headers)).resolves.toBeNull();
     await expect(getAccess(cookie)).resolves.toMatchObject({
       userId: user.id,
-      role: "user",
+      accessProfile: "user",
     });
     await database().session.updateMany({
       data: { lastActivityAt: new Date(0) },
@@ -349,12 +382,36 @@ describe("login and protection against repeated attempts", () => {
       userId: admin.id,
       version: 0,
     });
+    const verificationsBefore = await database().verification.count();
     const member = await account("user", {
       temporaryPasswordUntil: new Date(0),
     });
     await expect(
       login({ username: member.username, password, headers }),
     ).resolves.toBeNull();
+    expect(await database().session.count()).toBe(0);
+    expect(await database().verification.count()).toBe(verificationsBefore);
+  });
+
+  it("accepts a 65-emoji password across Better Auth sign-in", async () => {
+    const emojiPassword = "🔑".repeat(65);
+    const emojiHash = await hashPassword(emojiPassword);
+    const userId = await insertAccount(database(), {
+      details: memberDetails,
+      accessProfile: "user",
+      secret: { hash: emojiHash, expiresAt: issued().expiresAt },
+    });
+    await database().user.update({
+      where: { id: userId },
+      data: { temporaryPasswordUntil: null },
+    });
+    await expect(
+      login({
+        username: memberDetails.username,
+        password: emojiPassword,
+        headers,
+      }),
+    ).resolves.toEqual({ proof: null });
   });
 
   it("enforces account and client limits, with cooldown and explicit reset", async () => {
@@ -388,14 +445,39 @@ describe("login and protection against repeated attempts", () => {
     vi.setSystemTime(new Date(Date.now() + 90_000));
     await expect(proof()).resolves.toBe(true);
   });
+
+  it("serializes MFA operations with a database-backed per-account lock", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const first = withMfaLock("test-admin", async () => {
+      await gate;
+      return "first";
+    });
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    await expect(
+      withMfaLock("test-admin", () => Promise.resolve("second")),
+    ).resolves.toEqual({
+      acquired: false,
+    });
+    release();
+    await expect(first).resolves.toEqual({ acquired: true, value: "first" });
+    await expect(
+      withMfaLock("test-admin", () => Promise.resolve("after")),
+    ).resolves.toEqual({
+      acquired: true,
+      value: "after",
+    });
+  });
 });
 
 describe("enrollment and recovery", () => {
-  it("stores only code digests, consumes codes once, and invalidates the old factor and sessions", async () => {
+  it("stores only code digests, consumes one code at a time, keeps MFA enforced, and prevents overwriting a verified factor", async () => {
     const user = await account("admin");
     const { access, row } = await session(user);
     await challenge(user.id);
-    await database().twoFactor.create({
+    const factor = await database().twoFactor.create({
       data: {
         id: randomUUID(),
         userId: user.id,
@@ -404,6 +486,14 @@ describe("enrollment and recovery", () => {
         verified: true,
       },
     });
+    await expect(
+      database().twoFactor.update({
+        where: { id: factor.id },
+        data: { secret: "replacement", verified: false },
+      }),
+    ).rejects.toThrow(/Verified two-factor secret cannot be overwritten/);
+    expect(await hasVerifiedTwoFactor(user.id)).toBe(true);
+
     const codes = await completeMfa({
       access,
       token: row.token,
@@ -418,27 +508,74 @@ describe("enrollment and recovery", () => {
       completeMfa({ access, token: row.token, enrollment: false }),
     ).resolves.toEqual([]);
     const input = { username: user.username, password, code: codes[0] };
-    await expect(recoverFactor({ ...input, code: "short" })).resolves.toBe(
-      false,
-    );
+    await expect(
+      recoverFactor({ ...input, code: "short" }),
+    ).resolves.toBeNull();
     await expect(
       recoverFactor({ ...input, code: temporaryPassword() }),
-    ).resolves.toBe(false);
+    ).resolves.toBeNull();
     await expect(
       recoverFactor({ ...input, password: "wrong valid-length password" }),
-    ).resolves.toBe(false);
-    expect(
-      (await Promise.all([recoverFactor(input), recoverFactor(input)])).sort(),
-    ).toEqual([false, true]);
-    expect(await database().recoveryCode.count()).toBe(0);
+    ).resolves.toBeNull();
+    const outcomes = await Promise.all([
+      recoverFactor(input),
+      recoverFactor(input),
+    ]);
+    expect(outcomes.filter(Boolean)).toEqual([
+      { userId: user.id, credentialVersion: 1 },
+    ]);
+    expect(await database().recoveryCode.count()).toBe(7);
     expect(await database().session.count()).toBe(0);
     expect(await database().verification.count()).toBe(0);
     expect(await database().twoFactor.count()).toBe(0);
     expect(
       await database().user.findUnique({ where: { id: user.id } }),
-    ).toMatchObject({ twoFactorEnabled: false, credentialVersion: 1 });
+    ).toMatchObject({ twoFactorEnabled: true, credentialVersion: 1 });
     expect(
       await database().auditEvent.count({ where: { kind: "mfa.recovered" } }),
+    ).toBe(1);
+
+    const recoveredUser = await database().user.findUniqueOrThrow({
+      where: { id: user.id },
+    });
+    const recoverySession = await session(recoveredUser, {
+      mfaVerifiedAt: null,
+      mfaRecoveryUntil: new Date(Date.now() + MINUTE),
+    });
+    await expect(enrollmentAllowed(recoverySession.access)).resolves.toBe(true);
+    await database().twoFactor.create({
+      data: {
+        id: randomUUID(),
+        userId: user.id,
+        secret: "replacement-secret",
+        backupCodes: "fixture",
+        verified: true,
+      },
+    });
+    await expect(enrollmentAllowed(recoverySession.access)).resolves.toBe(
+      false,
+    );
+    const reissued = await issueRecoveryCodes({
+      access: recoverySession.access,
+      token: recoverySession.row.token,
+    });
+    expect(reissued).toHaveLength(8);
+    expect(await database().recoveryCode.count()).toBe(8);
+    expect(
+      await database().session.findUniqueOrThrow({
+        where: { id: recoverySession.row.id },
+      }),
+    ).toMatchObject({ mfaRecoveryUntil: null });
+    const active = await session(recoveredUser);
+    const regenerated = await issueRecoveryCodes({
+      access: active.access,
+      token: active.row.token,
+    });
+    expect(regenerated).toHaveLength(8);
+    expect(
+      await database().auditEvent.count({
+        where: { kind: "mfa.recovery_codes_regenerated" },
+      }),
     ).toBe(1);
   });
 
@@ -479,7 +616,7 @@ describe("enrollment and recovery", () => {
         password,
         code: temporaryPassword(),
       }),
-    ).resolves.toBe(false);
+    ).resolves.toBeNull();
   });
 
   it("seeds a single administrator, and preserves or clears the old factor as authorized by the operator", async () => {
@@ -494,7 +631,7 @@ describe("enrollment and recovery", () => {
     const user = await database().user.findUniqueOrThrow({
       where: { username: adminDetails.username },
     });
-    expect(user.role).toBe("admin");
+    expect(user.accessProfile).toBe("admin");
     await database().user.update({
       where: { id: user.id },
       data: { twoFactorEnabled: true },

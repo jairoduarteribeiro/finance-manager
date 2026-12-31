@@ -177,6 +177,7 @@ select {
   background: var(--notice);
 }
 .secret,
+.code-list,
 .accounts span {
   overflow-wrap: anywhere;
 }

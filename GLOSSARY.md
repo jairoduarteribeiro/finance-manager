@@ -28,6 +28,8 @@ The unique email address supplied by the **Administrator** when creating an
 The classification of an **Account** that determines which areas and actions are
 available. The profiles are **Administrator** and **User**.
 
+_Avoid_ role, access role.
+
 **Administrator**
 
 The **Access Profile** that can create **User** accounts and reset their

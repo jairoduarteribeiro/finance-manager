@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useId, type ReactNode } from "react";
 import { useMessages } from "./locale";
 import type { FormErrorCode } from "./messages";
@@ -59,8 +60,9 @@ export function IdentityForm(props: {
   children: ReactNode;
   label: string;
   secondary?: boolean;
+  reverifyHref?: string;
 }) {
-  const { common, errors } = useMessages();
+  const { admin, common, errors } = useMessages();
   const [state, submit, pending] = useActionState(props.action, {});
   return (
     <form className="identity-form" action={submit}>
@@ -68,6 +70,14 @@ export function IdentityForm(props: {
       {state.error && (
         <p role="alert" className="form-error">
           {errors[state.error]}
+          {state.error === "secondFactorRequired" && props.reverifyHref && (
+            <>
+              {" "}
+              <Link className="text-link" href={props.reverifyHref}>
+                {admin.verify}
+              </Link>
+            </>
+          )}
         </p>
       )}
       {state.password && (

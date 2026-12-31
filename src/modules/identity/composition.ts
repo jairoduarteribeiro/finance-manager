@@ -8,8 +8,9 @@ import { redirect } from "next/navigation";
 import { database } from "@/shared/infrastructure/database";
 import { destination, identityPaths } from "./application/access";
 import { ProvisionAccounts } from "./application/provision";
+import { ADMIN_IDLE } from "./domain/policy";
 import { accountWriter } from "./infrastructure/account-store";
-import { auth } from "./infrastructure/auth";
+import { auth, createRecoverySession } from "./infrastructure/auth";
 import {
   attempt,
   clearAttempts,
@@ -25,8 +26,17 @@ import { challengeSeconds, recoverFactor } from "./infrastructure/mfa";
 import { CHALLENGE_COOKIE } from "./infrastructure/mfa-next";
 import { getAccess } from "./infrastructure/sessions";
 
-export { identityPaths } from "./application/access";
-export { beginMfa, verifyMfa } from "./infrastructure/mfa-next";
+export {
+  identityPaths,
+  freshAdministrator,
+  passwordChangeRedirect,
+} from "./application/access";
+export { hasVerifiedTwoFactor } from "./infrastructure/mfa";
+export {
+  beginMfa,
+  regenerateRecoveryCodes,
+  verifyMfa,
+} from "./infrastructure/mfa-next";
 
 export function publicIdentityError(
   error: unknown,
@@ -94,10 +104,20 @@ export async function recover(
   const name = username.trim().toLowerCase();
   if (!(await attempt("recovery", name, await headers())))
     throw new IdentityError("signInFailed");
-  if (!(await recoverFactor({ username: name, password, code: code.trim() }))) {
+  const recovered = await recoverFactor({
+    username: name,
+    password,
+    code: code.trim(),
+  });
+  if (!recovered) {
     await recordFailure("mfa.recovery_failed");
     throw new IdentityError("signInFailed");
   }
+  await createRecoverySession({
+    ...recovered,
+    expiresAt: new Date(Date.now() + ADMIN_IDLE),
+  });
+  (await cookies()).delete(CHALLENGE_COOKIE);
   await clearAttempts("recovery", name);
 }
 
@@ -107,8 +127,8 @@ export async function changePassword(current: string, replacement: string) {
     throw new IdentityError("tryAgainLater");
   await provision.change(actor, current, replacement);
   await clearAttempts("change", actor.userId);
-  if (actor.role === "user") return identityPaths.financialWorkspace;
-  return actor.twoFactorEnabled ? identityPaths.admin : identityPaths.setupMfa;
+  if (actor.accessProfile === "user") return identityPaths.financialWorkspace;
+  return destination({ ...actor, temporaryPasswordUntil: null }, new Date());
 }
 
 export async function createAccount(input: {
@@ -128,7 +148,7 @@ export async function listAccounts() {
   if (!session || destination(session, new Date()) !== identityPaths.admin)
     redirect(identityPaths.access);
   return database().user.findMany({
-    where: { role: "user" },
+    where: { accessProfile: "user" },
     select: {
       id: true,
       name: true,
@@ -141,5 +161,6 @@ export async function listAccounts() {
 }
 
 export async function databaseReady() {
+  auth();
   await database().user.findFirst({ select: { id: true } });
 }

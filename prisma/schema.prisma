@@ -7,7 +7,7 @@ datasource db {
   provider = "postgresql"
 }
 
-enum AccessRole {
+enum AccessProfile {
   admin
   user
 }
@@ -20,7 +20,7 @@ model User {
   image                  String?
   username               String         @unique
   displayUsername        String?
-  role                   AccessRole     @default(user)
+  accessProfile          AccessProfile  @default(user)
   temporaryPasswordUntil DateTime?
   credentialVersion      Int            @default(0)
   twoFactorEnabled       Boolean        @default(false)
@@ -44,6 +44,7 @@ model Session {
   userAgent         String?
   lastActivityAt    DateTime  @default(now())
   mfaVerifiedAt     DateTime?
+  mfaRecoveryUntil  DateTime?
   credentialVersion Int       @default(-1)
 
   @@index([userId])

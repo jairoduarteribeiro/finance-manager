@@ -14,7 +14,7 @@ export async function insertAccount(
   store: Transaction,
   input: {
     details: { name: string; email: string; username: string };
-    role: "admin" | "user";
+    accessProfile: "admin" | "user";
     secret: { hash: string; expiresAt: Date };
   },
 ) {
@@ -23,7 +23,7 @@ export async function insertAccount(
     data: {
       ...input.details,
       id: userId,
-      role: input.role,
+      accessProfile: input.accessProfile,
       temporaryPasswordUntil: input.secret.expiresAt,
       accounts: {
         create: {
@@ -60,7 +60,7 @@ export const accountWriter: AccountWriter = {
       const subjectId = await insertAccount(store, {
         details,
         secret,
-        role: "user",
+        accessProfile: "user",
       });
       await store.auditEvent.create({
         data: { kind: "account.created", actorId: actor.userId, subjectId },
@@ -72,7 +72,7 @@ export const accountWriter: AccountWriter = {
       await requireAdministrator(store, actor);
       await lockAccount(store, userId);
       const updated = await store.user.updateMany({
-        where: { id: userId, role: "user" },
+        where: { id: userId, accessProfile: "user" },
         data: {
           temporaryPasswordUntil: secret.expiresAt,
           credentialVersion: { increment: 1 },
@@ -128,21 +128,27 @@ export async function setCredential(
   });
 }
 
-async function changeCredential(
+function requiresFreshFactor(
+  access: Parameters<AccountWriter["reset"]>[2],
+  now: Date,
+) {
+  return (
+    access.accessProfile === "admin" &&
+    !access.temporaryPasswordUntil &&
+    !freshAdministrator(access, now)
+  );
+}
+
+async function updatePasswordRecords(
   store: Transaction,
   actor: Parameters<AccountWriter["reset"]>[2],
-  update: { previous: string | null; digest: string },
+  digest: string,
 ) {
-  const access = await lockedAccess(store, actor);
-  const now = new Date();
-  if (!access || !canChange(access, now)) return false;
-  if ((await credential(store, actor.userId))?.password !== update.previous)
-    return false;
   const { credentialVersion } = await store.user.update({
     where: { id: actor.userId },
     data: { temporaryPasswordUntil: null, credentialVersion: { increment: 1 } },
   });
-  await setCredential(store, actor.userId, update.digest);
+  await setCredential(store, actor.userId, digest);
   await store.session.deleteMany({
     where: { userId: actor.userId, id: { not: actor.sessionId } },
   });
@@ -154,6 +160,22 @@ async function changeCredential(
   await store.auditEvent.create({
     data: { kind: "password.changed", actorId: actor.userId },
   });
+}
+
+async function changeCredential(
+  store: Transaction,
+  actor: Parameters<AccountWriter["reset"]>[2],
+  update: { previous: string | null; digest: string },
+) {
+  const access = await lockedAccess(store, actor);
+  const now = new Date();
+  if (!access) return false;
+  if (requiresFreshFactor(access, now))
+    throw new IdentityError("secondFactorRequired");
+  if (!canChange(access, now)) return false;
+  if ((await credential(store, actor.userId))?.password !== update.previous)
+    return false;
+  await updatePasswordRecords(store, actor, update.digest);
   return true;
 }
 
@@ -164,5 +186,5 @@ function canChange(access: Parameters<AccountWriter["reset"]>[2], now: Date) {
       (!access.twoFactorEnabled || Boolean(access.mfaVerifiedAt))
     );
   }
-  return access.role === "user" || freshAdministrator(access, now);
+  return access.accessProfile === "user" || freshAdministrator(access, now);
 }

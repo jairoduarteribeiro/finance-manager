@@ -64,6 +64,8 @@ export async function pruneSecurityData() {
 
 const PROOF_SECONDS = 90;
 const PROOF_WINDOW = PROOF_SECONDS * SECOND;
+const MFA_LOCK_SECONDS = 30;
+const MFA_LOCK_WINDOW = MFA_LOCK_SECONDS * SECOND;
 
 export async function recordTotp(userId: string, code: string) {
   const now = new Date();
@@ -74,4 +76,27 @@ export async function recordTotp(userId: string, code: string) {
     ON CONFLICT ("key") DO UPDATE SET "nextAllowedAt" = ${expires}, "expiresAt" = ${expires}
     WHERE "Attempt"."expiresAt" <= ${now} RETURNING "key"`;
   return rows.length > 0;
+}
+
+export async function withMfaLock<Result>(
+  userId: string,
+  work: () => Promise<Result>,
+): Promise<{ acquired: false } | { acquired: true; value: Result }> {
+  const lockKey = key(`mfa-lock:${userId}`);
+  const now = new Date();
+  const expires = new Date(now.getTime() + MFA_LOCK_WINDOW);
+  const rows = await database().$queryRaw<{ expiresAt: Date }[]>`
+    INSERT INTO "Attempt" ("key", "count", "nextAllowedAt", "expiresAt")
+    VALUES (${lockKey}, 1, ${expires}, ${expires})
+    ON CONFLICT ("key") DO UPDATE SET "nextAllowedAt" = ${expires}, "expiresAt" = ${expires}
+    WHERE "Attempt"."expiresAt" <= ${now} RETURNING "expiresAt"`;
+  if (!rows.length) return { acquired: false };
+  const leaseUntil = rows[0].expiresAt;
+  try {
+    return { acquired: true, value: await work() };
+  } finally {
+    await database().attempt.deleteMany({
+      where: { key: lockKey, expiresAt: leaseUntil },
+    });
+  }
 }
