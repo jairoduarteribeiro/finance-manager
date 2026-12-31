@@ -38,7 +38,7 @@ seed command in a private, interactive terminal. It prints a temporary
 password valid for 24 hours when it creates the account.
 
 ```bash
-bun --env-file=.env.local run identity:operator seed admin admin@example.test "Administrator"
+bun --env-file=.env.local run identity:operator seed administrator admin@example.test "Administrator"
 ```
 
 Start the application with `bun dev`.
