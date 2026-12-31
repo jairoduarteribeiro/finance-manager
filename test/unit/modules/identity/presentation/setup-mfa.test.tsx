@@ -40,20 +40,20 @@ describe("MFA enrollment UI", () => {
       <SetupMfa
         begin={vi.fn()}
         configured
-        accountLink={<a href="#painel">Painel</a>}
+        accountLink={<a href="#dashboard">Painel</a>}
       />,
     );
     expect(screen.getByText(/Seu autenticador está configurado/)).toBeDefined();
     expect(
       screen.getByRole("link", { name: "Painel" }).getAttribute("href"),
-    ).toBe("#painel");
+    ).toBe("#dashboard");
     expect(screen.queryByLabelText("Senha atual")).toBeNull();
   });
 
   it("announces enrollment errors before showing a QR code", async () => {
     render(
       <SetupMfa
-        begin={vi.fn().mockResolvedValue({ error: "Senha atual inválida" })}
+        begin={vi.fn().mockResolvedValue({ error: "invalidCurrentPassword" })}
       />,
     );
     fireEvent.change(screen.getByLabelText("Senha atual"), {
@@ -63,7 +63,7 @@ describe("MFA enrollment UI", () => {
       screen.getByRole("button", { name: "Configurar autenticador" }),
     );
     expect((await screen.findByRole("alert")).textContent).toBe(
-      "Senha atual inválida",
+      "Confira a senha atual.",
     );
     expect(screen.queryByRole("img")).toBeNull();
   });
@@ -87,7 +87,11 @@ describe("MFA enrollment UI", () => {
   });
 
   it.each([
-    [{ error: "Código expirado" }, "Código expirado"],
+    [
+      { error: "invalidMfaCode" },
+      "Código inválido, já usado ou expirado. Tente novamente.",
+    ],
+    [{ error: "unexpected" }, "Não foi possível confirmar o autenticador."],
     [null, "Não foi possível confirmar o autenticador."],
     [{ unexpected: true }, "Não foi possível confirmar o autenticador."],
   ])("announces an invalid verification response", async (body, message) => {

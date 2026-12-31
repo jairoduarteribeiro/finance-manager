@@ -1,61 +1,75 @@
-# Identidade e acesso
+# Identity and Access
 
-Este contexto controla quem pode entrar no Finance Manager e quais áreas cada conta pode acessar.
+This context governs who can sign in to Finance Manager and which areas each
+account can access.
 
-## Linguagem
+## Language
 
-<!-- O modelo do glossário usa negrito para os termos. -->
 <!-- markdownlint-disable MD036 -->
 
-**Conta**
+**Account**
 
-Identidade de uma pessoa no Finance Manager. Reúne nome, **Nome de usuário**, **E-mail de contato**, senha e **Perfil de acesso**.
+A person's identity in Finance Manager. An account has a name, a **Username**,
+a **Contact Email**, a password, and an **Access Profile**.
 
-**Nome de usuário**
+**Username**
 
-Identificador único associado à **Conta** no momento da criação e usado para entrar no Finance Manager.
-_Evitar_ nome, nome de exibição.
+The unique sign-in identifier assigned when an **Account** is created.
 
-**E-mail de contato**
+_Avoid_ name, display name.
 
-Endereço de e-mail associado a uma única **Conta** e informado pelo **Administrador** no cadastro.
+**Contact Email**
 
-**Perfil de acesso**
+The unique email address supplied by the **Administrator** when creating an
+**Account**.
 
-Classificação da **Conta** que determina quais áreas e operações estão disponíveis. Os perfis atuais são **Administrador** e **Usuário**.
+**Access Profile**
 
-**Administrador**
+The classification of an **Account** that determines which areas and actions are
+available. The profiles are **Administrator** and **User**.
 
-Perfil que permite criar contas de **Usuário** e redefinir suas senhas. O acesso ao **Sistema financeiro** é reservado ao perfil **Usuário**.
+**Administrator**
 
-**Usuário**
+The **Access Profile** that can create **User** accounts and reset their
+passwords. The **Financial Workspace** is reserved for the **User** profile.
 
-Perfil que permite acessar o **Sistema financeiro** compartilhado.
+**User**
 
-**Senha temporária**
+The **Access Profile** with access to the shared **Financial Workspace**.
 
-Senha gerada pelo sistema ao criar uma **Conta** ou redefinir sua senha, válida por até 24 horas. A pessoa deve substituí-la por uma senha própria antes de acessar a área correspondente ao seu **Perfil de acesso**.
+**Temporary Password**
 
-**Redefinição de senha**
+A system-issued password valid for up to 24 hours after account creation or a
+**Password Reset**. The account holder must replace it before entering the area
+for their **Access Profile**.
 
-Operação em que o **Administrador** substitui a senha de uma conta de **Usuário** por uma nova **Senha temporária** e encerra as sessões anteriores da conta.
+**Password Reset**
 
-**Troca de senha**
+An **Administrator** operation that replaces a **User** account's password with a
+**Temporary Password** and ends its previous sessions.
 
-Operação em que a pessoa responsável pela **Conta** define uma senha própria. É obrigatória após a emissão de uma **Senha temporária** e pode ser feita por iniciativa da pessoa após o primeiro acesso.
+**Password Change**
 
-**Segundo fator**
+An operation in which the account holder sets their own password. It is required
+after a **Temporary Password** is issued and can be initiated after the first
+sign-in.
 
-Verificação adicional à senha para acessar uma conta de **Administrador**. Será exigida para contas de **Usuário** antes que tenham acesso a dados financeiros reais.
+**Second Factor**
 
-**Código de recuperação**
+An additional verification required for **Administrator** accounts. It will be
+required for **User** accounts before they can access real financial data.
 
-Código de uso único guardado pelo **Administrador** para recuperar acesso à **Conta** quando perde acesso ao **Segundo fator**.
+**Recovery Code**
 
-**Recuperação administrativa**
+A single-use code an **Administrator** can use to regain access to their
+**Account** after losing access to their **Second Factor**.
 
-Operação de emergência que devolve acesso ao único **Administrador** quando ele não consegue recuperar a própria **Conta**. A operação encerra as sessões anteriores e exige uma nova senha própria antes de voltar ao painel.
+**Administrative Recovery**
 
-**Sistema financeiro**
+The emergency operation that restores access when the sole **Administrator**
+cannot recover their **Account**. It ends previous sessions and requires the
+account holder to set a new password before returning to the administration panel.
 
-Área de trabalho compartilhada pelas contas com perfil **Usuário**.
+**Financial Workspace**
+
+The shared area for accounts with the **User** profile.

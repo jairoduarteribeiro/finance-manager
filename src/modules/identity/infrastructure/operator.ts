@@ -23,8 +23,7 @@ export async function seedAdministrator(
   input: Parameters<typeof accountDetails>[0],
 ) {
   const details = accountDetails(input);
-  if (!details)
-    throw new Error("Informe nome, e-mail e nome de usuário válidos.");
+  if (!details) throw new Error("Provide a valid name, email, and username.");
   const { password, secret } = await issueTemporary();
   const created = await database().$transaction(async (store) => {
     await store.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtext('finance-manager:seed-admin'))`;

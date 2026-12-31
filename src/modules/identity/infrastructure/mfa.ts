@@ -60,7 +60,7 @@ export async function completeMfa(input: {
       !user.twoFactorEnabled ||
       user.credentialVersion !== access.credentialVersion
     ) {
-      throw new Error("O acesso mudou. Entre novamente.");
+      throw new Error("Access changed. Sign in again.");
     }
     await store.session.update({
       where: { token },

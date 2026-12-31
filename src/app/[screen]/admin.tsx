@@ -1,25 +1,36 @@
 import Link from "next/link";
-import { access, listAccounts } from "@/modules/identity/composition";
+import {
+  access,
+  identityPaths,
+  listAccounts,
+} from "@/modules/identity/composition";
 import {
   Field,
   IdentityForm,
   Panel,
 } from "@/modules/identity/presentation/components";
+import { getMessages } from "@/modules/identity/presentation/messages";
 import { createAction, logoutAction, resetAction } from "../actions";
 
 function CreateAccount() {
+  const { admin, common } = getMessages();
   return (
     <section className="subpanel" aria-labelledby="create-heading">
-      <h2 id="create-heading">Criar usuário</h2>
-      <IdentityForm action={createAction} label="Criar usuário">
-        <Field label="Nome" name="name" autoComplete="off" />
+      <h2 id="create-heading">{admin.createUser}</h2>
+      <IdentityForm action={createAction} label={admin.createUser}>
+        <Field label={common.name} name="name" autoComplete="off" />
         <Field
-          label="Nome de usuário"
+          label={common.username}
           name="username"
           autoComplete="off"
-          hint="De 8 a 20 letras minúsculas, de a a z."
+          hint={admin.usernameHint}
         />
-        <Field label="E-mail" name="email" type="email" autoComplete="off" />
+        <Field
+          label={common.email}
+          name="email"
+          type="email"
+          autoComplete="off"
+        />
       </IdentityForm>
     </section>
   );
@@ -30,12 +41,11 @@ function AccountList({
 }: {
   accounts: Awaited<ReturnType<typeof listAccounts>>;
 }) {
+  const { admin } = getMessages();
   return (
     <section className="subpanel" aria-labelledby="accounts-heading">
-      <h2 id="accounts-heading">Usuários</h2>
-      {accounts.length === 0 && (
-        <p className="description">Nenhum usuário cadastrado.</p>
-      )}
+      <h2 id="accounts-heading">{admin.users}</h2>
+      {accounts.length === 0 && <p className="description">{admin.empty}</p>}
       <ul className="accounts">
         {accounts.map((account) => (
           <li key={account.id}>
@@ -45,7 +55,7 @@ function AccountList({
             </span>
             <IdentityForm
               action={resetAction}
-              label={`Redefinir senha de ${account.name}`}
+              label={admin.resetPassword(account.name)}
               secondary
             >
               <input type="hidden" name="userId" value={account.id} />
@@ -58,24 +68,25 @@ function AccountList({
 }
 
 export async function AdminScreen() {
+  const { admin, common } = getMessages();
   const accounts = await listAccounts();
   const session = await access();
   return (
     <div className="admin">
       <Panel
-        title="Administrar usuários"
-        description={session ? `Olá, ${session.name}.` : undefined}
+        title={admin.title}
+        description={session ? common.greeting(session.name) : undefined}
       >
-        <nav className="links" aria-label="Gerenciar sua conta">
-          <Link href="/verificar" className="text-link">
-            Confirmar segundo fator
+        <nav className="links" aria-label={admin.manageAccount}>
+          <Link href={identityPaths.verifyMfa} className="text-link">
+            {admin.verify}
           </Link>
-          <Link href="/trocar-senha" className="text-link">
-            Trocar minha senha
+          <Link href={identityPaths.changePassword} className="text-link">
+            {admin.changePassword}
           </Link>
         </nav>
         <form action={logoutAction}>
-          <button className="button secondary">Sair</button>
+          <button className="button secondary">{common.signOut}</button>
         </form>
       </Panel>
       <div className="admin-grid">

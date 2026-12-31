@@ -38,7 +38,9 @@ describe("breached password check", () => {
     new Response("not a range response"),
   ])("rejects an unavailable or malformed response", async (response) => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
-    await expect(compromised(password)).rejects.toThrow("indisponível");
+    await expect(compromised(password)).rejects.toThrow(
+      "passwordCheckUnavailable",
+    );
   });
 
   it("rejects when the network request fails", async () => {
@@ -46,6 +48,8 @@ describe("breached password check", () => {
       "fetch",
       vi.fn().mockRejectedValue(new Error("network unavailable")),
     );
-    await expect(compromised(password)).rejects.toThrow("indisponível");
+    await expect(compromised(password)).rejects.toThrow(
+      "passwordCheckUnavailable",
+    );
   });
 });

@@ -21,24 +21,25 @@ async function execute() {
   if (command === "prune") return pruneSecurityData();
   if (!process.stdout.isTTY)
     throw new Error(
-      "Execute em um terminal privado para exibir a senha temporária.",
+      "Use a private terminal to display the temporary password.",
     );
   if (command === "seed") return seedFromArguments();
   if (command === "recover-password") return recoverAdministrator(false);
   if (command === "recover-mfa") return recoverAdministrator(true);
   throw new Error(
-    "Comando inválido. Use seed <username> <email> <nome>, recover-password ou recover-mfa.",
+    "Unknown command. Use seed <username> <email> <name>, recover-password, or recover-mfa.",
   );
 }
 
 try {
   const password = await execute();
   if (password)
-    process.stdout.write(`Senha temporária (24 horas): ${password}\n`);
-  if (password === null) process.stdout.write("O administrador já existe.\n");
+    process.stdout.write(`Temporary password (24 hours): ${password}\n`);
+  if (password === null)
+    process.stdout.write("The administrator already exists.\n");
 } catch {
   process.stderr.write(
-    "A operação não foi concluída. Verifique o comando, os dados e a conexão de operação.\n",
+    "The operation failed. Check the command, input, and database connection.\n",
   );
   process.exitCode = 1;
 } finally {

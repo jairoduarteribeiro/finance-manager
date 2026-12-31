@@ -35,8 +35,6 @@ export async function compromised(password: string) {
       (line) => line.startsWith(suffix + ":") && line !== suffix + ":0",
     );
   } catch {
-    throw new IdentityError(
-      "A verificação de senha está indisponível. Tente novamente em instantes.",
-    );
+    throw new IdentityError("passwordCheckUnavailable");
   }
 }

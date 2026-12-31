@@ -5,9 +5,6 @@ import { auth, withCredentialVersion } from "./auth";
 import { attempt, clearAttempts, recordFailure } from "./attempts";
 import { signChallenge } from "./mfa";
 
-export const LOGIN_ERROR =
-  "Não foi possível entrar. Confira seus dados ou tente novamente mais tarde.";
-
 export async function login(input: {
   username: string;
   password: string;

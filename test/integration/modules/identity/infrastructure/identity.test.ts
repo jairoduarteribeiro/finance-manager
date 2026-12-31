@@ -56,13 +56,13 @@ const password = "Synthetic account password for integration";
 const replacement = "Replacement password for integration only";
 const headers = new Headers();
 const adminDetails = {
-  username: "adminteste",
-  name: "Admin Teste",
+  username: "testadmin",
+  name: "Test Admin",
   email: "admin@example.test",
 };
 const memberDetails = {
-  username: "membroteste",
-  name: "Membro Teste",
+  username: "testmember",
+  name: "Test Member",
   email: "member@example.test",
 };
 let digest: string;
@@ -201,14 +201,14 @@ describe("account and session persistence", () => {
     });
     await expect(
       accountWriter.create(memberDetails, issued(), stale.access),
-    ).rejects.toThrow("segundo fator");
+    ).rejects.toThrow("secondFactorRequired");
     await expect(
       accountWriter.reset(admin.id, issued(), fresh.access),
-    ).rejects.toThrow("não encontrada");
+    ).rejects.toThrow("accountNotFound");
     await database().session.delete({ where: { id: fresh.row.id } });
     await expect(
       accountWriter.create(memberDetails, issued(), fresh.access),
-    ).rejects.toThrow("segundo fator");
+    ).rejects.toThrow("secondFactorRequired");
     expect(await database().auditEvent.count()).toBe(0);
   });
 
@@ -317,7 +317,7 @@ describe("login and protection against repeated attempts", () => {
   it("authenticates normalized usernames and records generic failures", async () => {
     await account("user");
     await expect(
-      login({ username: " MembroTeste ", password, headers }),
+      login({ username: " TestMember ", password, headers }),
     ).resolves.toEqual({ proof: null });
     await expect(
       login({ username: "unknownmember", password, headers }),
@@ -456,7 +456,7 @@ describe("enrollment and recovery", () => {
     await expect(enrollmentAllowed(access)).resolves.toBe(true);
     await expect(
       completeMfa({ access, token: row.token, enrollment: true }),
-    ).rejects.toThrow("O acesso mudou");
+    ).rejects.toThrow("Access changed");
     await database().user.update({
       where: { id: admin.id },
       data: { twoFactorEnabled: true, credentialVersion: 1 },
@@ -464,7 +464,7 @@ describe("enrollment and recovery", () => {
     await expect(enrollmentAllowed(access)).resolves.toBe(false);
     await expect(
       completeMfa({ access, token: row.token, enrollment: true }),
-    ).rejects.toThrow("O acesso mudou");
+    ).rejects.toThrow("Access changed");
     const member = await session(await account("user"));
     await expect(
       completeMfa({
@@ -472,7 +472,7 @@ describe("enrollment and recovery", () => {
         token: member.row.token,
         enrollment: true,
       }),
-    ).rejects.toThrow("O acesso mudou");
+    ).rejects.toThrow("Access changed");
     await expect(
       recoverFactor({
         username: memberDetails.username,
@@ -485,7 +485,7 @@ describe("enrollment and recovery", () => {
   it("seeds a single administrator, and preserves or clears the old factor as authorized by the operator", async () => {
     await expect(
       seedAdministrator({ ...adminDetails, name: "" }),
-    ).rejects.toThrow("Informe nome");
+    ).rejects.toThrow("Provide a valid name");
     const results = await Promise.all([
       seedAdministrator(adminDetails),
       seedAdministrator(adminDetails),

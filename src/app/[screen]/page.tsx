@@ -2,7 +2,11 @@ import { SetupMfa } from "@/modules/identity/presentation/setup-mfa";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { access, goToAccount } from "@/modules/identity/composition";
+import {
+  access,
+  identityPaths,
+  goToAccount,
+} from "@/modules/identity/composition";
 import {
   CodeField,
   Field,
@@ -17,73 +21,72 @@ import {
   recoverAction,
   verifyAction,
 } from "../actions";
+import { getMessages } from "@/modules/identity/presentation/messages";
 import { AdminScreen } from "./admin";
 
 function Logout() {
+  const { common } = getMessages();
   return (
     <form action={logoutAction}>
-      <button className="button secondary">Sair</button>
+      <button className="button secondary">{common.signOut}</button>
     </form>
   );
 }
 
 function Verify() {
+  const { mfa } = getMessages();
   return (
-    <Panel
-      title="Confirmar acesso"
-      description="Informe o código do seu app autenticador."
-    >
-      <IdentityForm action={verifyAction} label="Confirmar">
+    <Panel title={mfa.title} description={mfa.description}>
+      <IdentityForm action={verifyAction} label={mfa.submit}>
         <CodeField />
       </IdentityForm>
-      <Link className="text-link" href="/recuperar">
-        Usar um código de recuperação
+      <Link className="text-link" href={identityPaths.recoverAccess}>
+        {mfa.useRecoveryCode}
       </Link>
     </Panel>
   );
 }
 
 function Recover() {
+  const { recovery, common } = getMessages();
   return (
-    <Panel
-      title="Recuperar acesso"
-      description="Entre com sua senha e um código de recuperação guardado offline."
-    >
-      <IdentityForm action={recoverAction} label="Recuperar">
+    <Panel title={recovery.title} description={recovery.description}>
+      <IdentityForm action={recoverAction} label={recovery.submit}>
         <LoginFields />
-        <Field label="Código de recuperação" name="code" autoComplete="off" />
+        <Field label={recovery.code} name="code" autoComplete="off" />
       </IdentityForm>
-      <Link className="text-link" href="/">
-        Voltar ao login
+      <Link className="text-link" href={identityPaths.signIn}>
+        {common.backToSignIn}
       </Link>
     </Panel>
   );
 }
 
 function ChangePassword(props: { temporary: boolean }) {
+  const { passwordChange, common } = getMessages();
   return (
     <Panel
-      title="Trocar senha"
-      description={
-        props.temporary ? "Defina sua senha pessoal para continuar." : undefined
-      }
+      title={passwordChange.title}
+      description={props.temporary ? passwordChange.temporaryPrompt : undefined}
     >
-      <IdentityForm action={changeAction} label="Salvar nova senha">
+      <IdentityForm action={changeAction} label={passwordChange.submit}>
         <Field
-          label={props.temporary ? "Senha temporária" : "Senha atual"}
+          label={
+            props.temporary ? common.temporaryPassword : common.currentPassword
+          }
           name="password"
           type="password"
           autoComplete="current-password"
         />
         <Field
-          label="Nova senha"
+          label={passwordChange.replacement}
           name="replacement"
           type="password"
           autoComplete="new-password"
-          hint="De 15 a 128 caracteres."
+          hint={passwordChange.replacementHint}
         />
         <Field
-          label="Confirme a nova senha"
+          label={passwordChange.confirmation}
           name="confirmation"
           type="password"
           autoComplete="new-password"
@@ -94,34 +97,35 @@ function ChangePassword(props: { temporary: boolean }) {
   );
 }
 
-async function Screen({ params }: PageProps<"/[screen]">) {
+type ScreenProps = { params: Promise<{ screen: string }> };
+
+async function Screen({ params }: ScreenProps) {
   const { screen } = await params;
-  if (screen === "acesso") return goToAccount();
-  if (screen === "verificar") return <Verify />;
-  if (screen === "recuperar") return <Recover />;
-  if (screen === "admin") return <AdminScreen />;
-  if (screen === "financeiro") return <Financial />;
-  if (screen === "configurar-mfa") return <Enrollment />;
-  if (screen === "trocar-senha") return <PasswordScreen />;
+  const path = `/${screen}`;
+  if (path === identityPaths.access) return goToAccount();
+  if (path === identityPaths.verifyMfa) return <Verify />;
+  if (path === identityPaths.recoverAccess) return <Recover />;
+  if (path === identityPaths.admin) return <AdminScreen />;
+  if (path === identityPaths.financialWorkspace) return <FinancialWorkspace />;
+  if (path === identityPaths.setupMfa) return <Enrollment />;
+  if (path === identityPaths.changePassword) return <PasswordScreen />;
   notFound();
 }
 
 async function Enrollment() {
+  const { mfa, admin } = getMessages();
   const actor = await access();
   if (!actor || actor.role !== "admin" || actor.temporaryPasswordUntil)
-    redirect("/acesso");
+    redirect(identityPaths.access);
   return (
-    <Panel
-      title="Configurar segundo fator"
-      description="Use um app autenticador para proteger a conta administrativa."
-    >
+    <Panel title={mfa.setupTitle} description={mfa.setupDescription}>
       <SetupMfa
         configured={actor.twoFactorEnabled}
         begin={enrollAction}
         finishUrl="/api/mfa/enroll"
         accountLink={
-          <Link href="/admin" className="text-link">
-            Ir ao painel
+          <Link href={identityPaths.admin} className="text-link">
+            {admin.dashboard}
           </Link>
         }
       />
@@ -132,37 +136,39 @@ async function Enrollment() {
 
 async function PasswordScreen() {
   const actor = await access();
-  if (!actor) redirect("/");
+  if (!actor) redirect(identityPaths.signIn);
   if (
     actor.temporaryPasswordUntil &&
     actor.temporaryPasswordUntil <= new Date()
   )
-    redirect("/");
+    redirect(identityPaths.signIn);
   if (actor.role === "admin" && actor.twoFactorEnabled && !actor.mfaVerifiedAt)
-    redirect("/verificar");
+    redirect(identityPaths.verifyMfa);
   return <ChangePassword temporary={!!actor.temporaryPasswordUntil} />;
 }
 
-async function Financial() {
+async function FinancialWorkspace() {
+  const { financialWorkspace, passwordChange } = getMessages();
   const actor = await access();
   if (!actor || actor.role !== "user" || actor.temporaryPasswordUntil)
-    redirect("/acesso");
+    redirect(identityPaths.access);
   return (
     <Panel
-      title="Área financeira"
-      description={`Olá, ${actor.name}. Você está na área compartilhada.`}
+      title={financialWorkspace.title}
+      description={financialWorkspace.greeting(actor.name)}
     >
-      <Link className="text-link" href="/trocar-senha">
-        Trocar senha
+      <Link className="text-link" href={identityPaths.changePassword}>
+        {passwordChange.title}
       </Link>
       <Logout />
     </Panel>
   );
 }
 
-export default function ScreenPage(props: PageProps<"/[screen]">) {
+export default function ScreenPage(props: ScreenProps) {
+  const { shell } = getMessages();
   return (
-    <Suspense fallback={<p role="status">Carregando…</p>}>
+    <Suspense fallback={<p role="status">{shell.loading}</p>}>
       <Screen {...props} />
     </Suspense>
   );

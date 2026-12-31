@@ -1,4 +1,5 @@
 import { publicIdentityError, verifyMfa } from "@/modules/identity/composition";
+import type { FormErrorCode } from "@/modules/identity/presentation/messages";
 
 const OK = 200;
 const BAD_REQUEST = 400;
@@ -9,31 +10,29 @@ export async function POST(request: Request) {
     request.headers.get("origin") !==
     new URL(process.env.BETTER_AUTH_URL ?? request.url).origin
   ) {
-    return result({ error: "Origem inválida." }, FORBIDDEN);
+    return result({ error: "invalidOrigin" }, FORBIDDEN);
   }
   try {
     const code = await request.text();
     if (!/^\d{6}$/.test(code)) {
-      return result(
-        { error: "Informe o código de seis dígitos." },
-        BAD_REQUEST,
-      );
+      return result({ error: "mfaCodeMustHaveSixDigits" }, BAD_REQUEST);
     }
     const codes = await verifyMfa(code, true);
     return result({ codes }, OK);
   } catch (error) {
     return result(
       {
-        error:
-          publicIdentityError(error) ??
-          "Não foi possível confirmar o autenticador.",
+        error: publicIdentityError(error) ?? "mfaConfirmationFailed",
       },
       BAD_REQUEST,
     );
   }
 }
 
-function result(body: { error: string } | { codes: string[] }, status: number) {
+function result(
+  body: { error: FormErrorCode } | { codes: string[] },
+  status: number,
+) {
   return Response.json(body, {
     status,
     headers: { "cache-control": "no-store" },

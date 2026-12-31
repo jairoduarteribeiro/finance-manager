@@ -5,7 +5,6 @@ import { normalizePassword, validPassword } from "../domain/policy";
 import { IdentityError } from "../application/error";
 import { auth, withCredentialVersion } from "./auth";
 import { attempt, clearAttempts, recordFailure, recordTotp } from "./attempts";
-import { LOGIN_ERROR } from "./login";
 import { completeMfa, enrollmentAllowed, readChallenge } from "./mfa";
 import { getAccess } from "./sessions";
 
@@ -13,13 +12,13 @@ export const CHALLENGE_COOKIE = "finance_mfa";
 
 export async function beginMfa(password: string) {
   const value = normalizePassword(password);
-  if (!validPassword(value)) throw new IdentityError("Confira a senha atual.");
+  if (!validPassword(value)) throw new IdentityError("invalidCurrentPassword");
   const request = await headers();
   const actor = await getAccess(request);
   if (!actor || !(await enrollmentAllowed(actor)))
-    throw new IdentityError("Configuração indisponível.");
+    throw new IdentityError("mfaSetupUnavailable");
   if (!(await attempt("enroll", actor.userId, request)))
-    throw new IdentityError(LOGIN_ERROR);
+    throw new IdentityError("signInFailed");
   try {
     const result = await withCredentialVersion(actor.credentialVersion, () =>
       auth().enableTwoFactor({ headers: request, body: { password: value } }),
@@ -32,9 +31,7 @@ export async function beginMfa(password: string) {
     };
   } catch {
     await recordFailure("mfa.enrollment_failed");
-    throw new IdentityError(
-      "Não foi possível configurar. Confira a senha atual.",
-    );
+    throw new IdentityError("mfaSetupFailed");
   }
 }
 
@@ -44,23 +41,22 @@ async function proofFor(request: Headers, enrollment: boolean) {
     const allowed = enrollment
       ? await enrollmentAllowed(actor)
       : actor.role === "admin" && actor.twoFactorEnabled;
-    if (!allowed) throw new IdentityError("Configuração indisponível.");
+    if (!allowed) throw new IdentityError("mfaSetupUnavailable");
     return { userId: actor.userId, version: actor.credentialVersion };
   }
-  if (enrollment) throw new IdentityError("Configuração indisponível.");
+  if (enrollment) throw new IdentityError("mfaSetupUnavailable");
   const proof = readChallenge((await cookies()).get(CHALLENGE_COOKIE)?.value);
-  if (!proof)
-    throw new IdentityError("Entre novamente para confirmar o código.");
+  if (!proof) throw new IdentityError("mfaSignInRequired");
   return proof;
 }
 
 export async function verifyMfa(code: string, enrollment: boolean) {
   if (!/^\d{6}$/.test(code))
-    throw new IdentityError("Informe o código de seis dígitos.");
+    throw new IdentityError("mfaCodeMustHaveSixDigits");
   const request = await headers();
   const proof = await proofFor(request, enrollment);
   if (!(await attempt("mfa", proof.userId, request)))
-    throw new IdentityError(LOGIN_ERROR);
+    throw new IdentityError("signInFailed");
   try {
     await withCredentialVersion(proof.version, () =>
       auth().verifyTOTP({
@@ -71,9 +67,7 @@ export async function verifyMfa(code: string, enrollment: boolean) {
     return await finishMfa({ ...proof, code, enrollment });
   } catch {
     await recordFailure("mfa.verification_failed");
-    throw new IdentityError(
-      "Código inválido, já usado ou expirado. Tente novamente.",
-    );
+    throw new IdentityError("invalidMfaCode");
   }
 }
 

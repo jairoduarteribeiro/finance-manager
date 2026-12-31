@@ -26,8 +26,8 @@ const secret = {
   hash: "test-digest",
   expiresAt: new Date(now.getTime() + DAY),
 };
-const previous = "Senha anterior válida";
-const replacement = "Senha pessoal nova";
+const previous = "Valid previous password";
+const replacement = "New personal password";
 const writer = {
   create: vi.fn().mockResolvedValue(undefined),
   reset: vi.fn().mockResolvedValue(undefined),
@@ -62,13 +62,13 @@ describe("temporary password issuance", () => {
   it("rejects invalid details and unauthorized issuance before writing", async () => {
     await expect(
       provision.create(actor, { ...details, username: "x" }),
-    ).rejects.toThrow("Informe nome");
+    ).rejects.toThrow("invalidAccountDetails");
     await expect(
       provision.create({ ...actor, mfaVerifiedAt: null }, details),
-    ).rejects.toThrow("segundo fator");
+    ).rejects.toThrow("secondFactorRequired");
     await expect(
       provision.reset({ ...actor, role: "user" }, "member"),
-    ).rejects.toThrow("segundo fator");
+    ).rejects.toThrow("secondFactorRequired");
     expect(hash).not.toHaveBeenCalled();
     expect(writer.create).not.toHaveBeenCalled();
     expect(writer.reset).not.toHaveBeenCalled();
@@ -77,9 +77,9 @@ describe("temporary password issuance", () => {
 
 describe("password change", () => {
   it.each([
-    ["short", replacement, "senha atual"],
-    [previous, "short", "15 a 128"],
-    [previous, previous, "diferente da atual"],
+    ["short", replacement, "invalidCurrentPassword"],
+    [previous, "short", "invalidPasswordLength"],
+    [previous, previous, "passwordUnchanged"],
   ])(
     "rejects invalid password changes before verification",
     async (current, next, message) => {
@@ -97,7 +97,7 @@ describe("password change", () => {
       .mockRejectedValueOnce(new Error("Service unavailable"));
     await expect(
       provision.change(actor, previous, replacement),
-    ).rejects.toThrow("vazamentos");
+    ).rejects.toThrow("compromisedPassword");
     await expect(
       provision.change(actor, previous, replacement),
     ).rejects.toThrow("Service unavailable");
@@ -106,16 +106,16 @@ describe("password change", () => {
 
   it("passes normalized credentials to the store and reports a stale session or incorrect credential", async () => {
     await expect(
-      provision.change(actor, previous, "Nova senha com cafe\u0301"),
+      provision.change(actor, previous, "New password with cafe\u0301"),
     ).resolves.toBeUndefined();
     expect(writer.change).toHaveBeenCalledWith({
       actor,
       current: previous,
-      replacement: "Nova senha com café",
+      replacement: "New password with café",
     });
     writer.change.mockResolvedValueOnce(false);
     await expect(
       provision.change(actor, previous, replacement),
-    ).rejects.toThrow("sessão");
+    ).rejects.toThrow("passwordChangeFailed");
   });
 });

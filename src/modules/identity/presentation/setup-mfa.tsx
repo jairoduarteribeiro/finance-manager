@@ -2,6 +2,8 @@
 
 import { useActionState, type ReactNode } from "react";
 import { CodeField, Field, type FormState } from "./components";
+import { useMessages } from "./locale";
+import { isFormErrorCode } from "./messages";
 
 type Action = (state: FormState, data: FormData) => Promise<FormState>;
 
@@ -12,14 +14,15 @@ export function SetupMfa(props: {
   accountLink?: ReactNode;
   configured?: boolean;
 }) {
+  const { common, errors, mfa } = useMessages();
   const [setup, begin, starting] = useActionState(props.begin, {});
   const finishAction = props.finish ?? bindSetup(props.finishUrl);
   const [done, finish, verifying] = useActionState(finishAction, {});
   if (done.codes)
     return (
       <div className="notice" role="status">
-        <strong>Códigos de recuperação</strong>
-        <p>Guarde estes códigos offline. Cada código pode ser usado uma vez.</p>
+        <strong>{mfa.recoveryCodes}</strong>
+        <p>{mfa.recoveryCodesInstructions}</p>
         <ul className="code-list">
           {done.codes.map((code) => (
             <li key={code}>
@@ -31,7 +34,11 @@ export function SetupMfa(props: {
       </div>
     );
   if (props.configured)
-    return <p>Seu autenticador está configurado. {props.accountLink}</p>;
+    return (
+      <p>
+        {mfa.configured} {props.accountLink}
+      </p>
+    );
   if (setup.qr)
     return (
       <ConfirmForm
@@ -44,18 +51,18 @@ export function SetupMfa(props: {
   return (
     <form action={begin} className="identity-form">
       <Field
-        label="Senha atual"
+        label={common.currentPassword}
         name="password"
         type="password"
         autoComplete="current-password"
       />
       {setup.error && (
         <p role="alert" className="form-error">
-          {setup.error}
+          {errors[setup.error]}
         </p>
       )}
       <button className="button" disabled={starting}>
-        {starting ? "Preparando…" : "Configurar autenticador"}
+        {starting ? mfa.preparing : mfa.configure}
       </button>
     </form>
   );
@@ -67,16 +74,15 @@ function ConfirmForm(props: {
   submit: (form: FormData) => void;
   pending: boolean;
 }) {
+  const { errors, mfa } = useMessages();
   return (
     <form action={props.submit} className="identity-form">
-      <p>
-        Escaneie o QR code no seu autenticador ou use a chave de configuração.
-      </p>
+      <p>{mfa.qrInstructions}</p>
       {/* eslint-disable-next-line @next/next/no-img-element -- Local in-memory QR code containing the enrollment secret. */}
       <img
         className="qr"
         src={props.setup.qr}
-        alt="QR code de configuração do autenticador"
+        alt={mfa.qrAlt}
         width={192}
         height={192}
       />
@@ -84,11 +90,11 @@ function ConfirmForm(props: {
       <CodeField />
       {props.done.error && (
         <p role="alert" className="form-error">
-          {props.done.error}
+          {errors[props.done.error]}
         </p>
       )}
       <button className="button" disabled={props.pending}>
-        {props.pending ? "Verificando…" : "Confirmar configuração"}
+        {props.pending ? mfa.verifying : mfa.confirmSetup}
       </button>
     </form>
   );
@@ -99,14 +105,13 @@ async function confirmSetup(
   form: FormData,
 ): Promise<FormState> {
   const code = form.get("code");
-  if (!url || typeof code !== "string")
-    return { error: "Informe o código do autenticador." };
+  if (!url || typeof code !== "string") return { error: "mfaCodeRequired" };
   try {
     const response = await fetch(url, { method: "POST", body: code });
     const data: unknown = await response.json();
     return parseSetup(data);
   } catch {
-    return { error: "Falha na conexão. Tente novamente." };
+    return { error: "connectionFailed" };
   }
 }
 
@@ -116,7 +121,7 @@ function bindSetup(url: string | undefined): Action {
 
 function parseSetup(data: unknown): FormState {
   if (!data || typeof data !== "object")
-    return { error: "Não foi possível confirmar o autenticador." };
+    return { error: "mfaConfirmationFailed" };
   if ("codes" in data && Array.isArray(data.codes)) {
     return {
       codes: data.codes.filter(
@@ -124,7 +129,7 @@ function parseSetup(data: unknown): FormState {
       ),
     };
   }
-  if ("error" in data && typeof data.error === "string")
+  if ("error" in data && isFormErrorCode(data.error))
     return { error: data.error };
-  return { error: "Não foi possível confirmar o autenticador." };
+  return { error: "mfaConfirmationFailed" };
 }

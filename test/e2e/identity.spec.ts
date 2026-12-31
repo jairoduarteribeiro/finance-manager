@@ -3,10 +3,10 @@ import { expect, test, type Page } from "@playwright/test";
 import { database } from "@/shared/infrastructure/database";
 import { seedAdministrator } from "@/modules/identity/infrastructure/operator";
 
-const ADMIN = "operadorprincipal";
-const MEMBER = "pessoaconvidada";
-const ADMIN_PASSWORD = "Frase administrativa com 42 colunas!";
-const MEMBER_PASSWORD = "Outra frase longa para as viagens de teste.";
+const ADMIN = "primaryoperator";
+const MEMBER = "invitedperson";
+const ADMIN_PASSWORD = "Administrative passphrase with 42 columns!";
+const MEMBER_PASSWORD = "Another long passphrase for the test workspace.";
 const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
 function totp(secret: string, time = Date.now()) {
@@ -51,27 +51,27 @@ test("enforces account roles, first access, MFA and reset revocation", async ({
   await database().user.deleteMany();
   await database().attempt.deleteMany();
   const initial = await seedAdministrator({
-    name: "Operador",
+    name: "Operator",
     username: ADMIN,
-    email: "operador@example.test",
+    email: "operator@example.test",
   });
   if (!initial) throw new Error("Missing test admin");
   await expect(
     seedAdministrator({
-      name: "Operador",
+      name: "Operator",
       username: ADMIN,
-      email: "operador@example.test",
+      email: "operator@example.test",
     }),
   ).resolves.toBeNull();
 
   const factor =
     await test.step("guard the panel until the administrator changes password and verifies TOTP", async () => {
       await login(page, ADMIN, initial);
-      await expect(page).toHaveURL("/trocar-senha");
+      await expect(page).toHaveURL("/change-password");
       await page.goto("/admin");
-      await expect(page).toHaveURL("/trocar-senha");
+      await expect(page).toHaveURL("/change-password");
       await change(page, initial, ADMIN_PASSWORD);
-      await expect(page).toHaveURL("/configurar-mfa");
+      await expect(page).toHaveURL("/setup-mfa");
       await page.getByLabel("Senha atual").fill(ADMIN_PASSWORD);
       await page
         .getByRole("button", { name: "Configurar autenticador" })
@@ -93,21 +93,21 @@ test("enforces account roles, first access, MFA and reset revocation", async ({
     });
 
   await test.step("provision the member and revoke an active session when resetting access", async () => {
-    await page.getByLabel("Nome", { exact: true }).fill("Pessoa Convidada");
+    await page.getByLabel("Nome", { exact: true }).fill("Invited Person");
     await page.getByLabel("Nome de usuário").fill(MEMBER);
-    await page.getByLabel("E-mail").fill("pessoa@example.test");
+    await page.getByLabel("E-mail").fill("invited@example.test");
     await page.getByRole("button", { name: "Criar usuário" }).click();
     const first = await page.locator("code.secret").innerText();
     const member = await browser.newPage();
     await login(member, MEMBER, first);
-    await expect(member).toHaveURL("/trocar-senha");
+    await expect(member).toHaveURL("/change-password");
     await change(member, first, MEMBER_PASSWORD);
-    await expect(member).toHaveURL("/financeiro");
+    await expect(member).toHaveURL("/financial-workspace");
     await member.goto("/admin");
-    await expect(member).toHaveURL("/financeiro");
+    await expect(member).toHaveURL("/financial-workspace");
     await page.reload();
     await page
-      .getByRole("button", { name: "Redefinir senha de Pessoa Convidada" })
+      .getByRole("button", { name: "Redefinir senha de Invited Person" })
       .click();
     await expect(page.locator("code.secret")).toBeVisible();
     await member.reload();
@@ -118,7 +118,7 @@ test("enforces account roles, first access, MFA and reset revocation", async ({
   await test.step("challenge a new browser and recover the factor with a single-use code", async () => {
     const other = await browser.newPage();
     await login(other, ADMIN, ADMIN_PASSWORD);
-    await expect(other).toHaveURL("/verificar");
+    await expect(other).toHaveURL("/verify-mfa");
     const now = Date.now();
     const currentCode = totp(factor.setup, now);
     const code =
@@ -128,11 +128,11 @@ test("enforces account roles, first access, MFA and reset revocation", async ({
     await other.getByLabel("Código do autenticador").fill(code);
     await other.getByRole("button", { name: "Confirmar", exact: true }).click();
     await expect(other).toHaveURL("/admin");
-    await other.goto("/financeiro");
+    await other.goto("/financial-workspace");
     await expect(other).toHaveURL("/admin");
 
     const recovery = await browser.newPage();
-    await recovery.goto("/recuperar");
+    await recovery.goto("/recover-access");
     await recovery.getByLabel("Nome de usuário").fill(ADMIN);
     await recovery.getByLabel("Senha", { exact: true }).fill(ADMIN_PASSWORD);
     await recovery
@@ -145,8 +145,27 @@ test("enforces account roles, first access, MFA and reset revocation", async ({
     await other.reload();
     await expect(other).toHaveURL("/");
     await login(recovery, ADMIN, ADMIN_PASSWORD);
-    await expect(recovery).toHaveURL("/configurar-mfa");
+    await expect(recovery).toHaveURL("/setup-mfa");
     await other.close();
     await recovery.close();
   });
+});
+
+test("keeps the interface in Brazilian Portuguese on English routes", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
+  await page
+    .getByRole("link", { name: "Recuperar acesso administrativo" })
+    .click();
+  await expect(page).toHaveURL("/recover-access");
+  await expect(
+    page.getByRole("heading", { name: "Recuperar acesso" }),
+  ).toBeVisible();
+
+  await page.goto("/recuperar");
+  await expect(
+    page.getByRole("heading", { name: "Página não encontrada" }),
+  ).toBeVisible();
 });

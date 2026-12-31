@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 
 import {
   authenticate,
+  identityPaths,
   publicIdentityError,
   beginMfa,
   changePassword,
@@ -28,12 +29,7 @@ async function submit(
   try {
     result = await work();
   } catch (error) {
-    const message = publicIdentityError(error);
-    if (message) return { error: message };
-    return {
-      error:
-        "Não foi possível concluir a operação. Confira os dados e tente novamente.",
-    };
+    return { error: publicIdentityError(error) ?? "operationFailed" };
   }
   if (typeof result === "string") redirect(result);
   return result;
@@ -48,7 +44,7 @@ export async function loginAction(_state: FormState, form: FormData) {
 export async function verifyAction(_state: FormState, form: FormData) {
   return submit(async () => {
     await verifyMfa(field(form, "code"), false);
-    return "/acesso";
+    return identityPaths.access;
   });
 }
 
@@ -60,7 +56,7 @@ export async function changeAction(_state: FormState, form: FormData) {
   return submit(async () => {
     const password = field(form, "replacement");
     if (password !== field(form, "confirmation"))
-      return { error: "As senhas precisam coincidir." };
+      return { error: "passwordsDoNotMatch" };
     return changePassword(field(form, "password"), password);
   });
 }
@@ -72,7 +68,7 @@ export async function createAction(_state: FormState, form: FormData) {
       username: field(form, "username"),
       email: field(form, "email"),
     });
-    revalidatePath("/admin");
+    revalidatePath(identityPaths.admin);
     return { password };
   });
 }
@@ -90,11 +86,11 @@ export async function recoverAction(_state: FormState, form: FormData) {
       field(form, "password"),
       field(form, "code"),
     );
-    return "/";
+    return identityPaths.signIn;
   });
 }
 
 export async function logoutAction() {
   await signOut();
-  redirect("/");
+  redirect(identityPaths.signIn);
 }

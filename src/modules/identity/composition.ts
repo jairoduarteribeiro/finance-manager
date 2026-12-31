@@ -1,4 +1,4 @@
-import { IdentityError } from "./application/error";
+import { IdentityError, type IdentityErrorCode } from "./application/error";
 import { Prisma } from "@/shared/infrastructure/generated/prisma/client";
 import "server-only";
 
@@ -6,7 +6,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { database } from "@/shared/infrastructure/database";
-import { destination } from "./application/access";
+import { destination, identityPaths } from "./application/access";
 import { ProvisionAccounts } from "./application/provision";
 import { accountWriter } from "./infrastructure/account-store";
 import { auth } from "./infrastructure/auth";
@@ -20,20 +20,23 @@ import {
   hashPassword,
   temporaryPassword,
 } from "./infrastructure/credentials";
-import { LOGIN_ERROR, login } from "./infrastructure/login";
+import { login } from "./infrastructure/login";
 import { challengeSeconds, recoverFactor } from "./infrastructure/mfa";
 import { CHALLENGE_COOKIE } from "./infrastructure/mfa-next";
 import { getAccess } from "./infrastructure/sessions";
 
+export { identityPaths } from "./application/access";
 export { beginMfa, verifyMfa } from "./infrastructure/mfa-next";
 
-export function publicIdentityError(error: unknown) {
-  if (error instanceof IdentityError) return error.message;
+export function publicIdentityError(
+  error: unknown,
+): IdentityErrorCode | undefined {
+  if (error instanceof IdentityError) return error.code;
   if (
     error instanceof Prisma.PrismaClientKnownRequestError &&
     error.code === "P2002"
   ) {
-    return "O nome de usuário ou e-mail já está cadastrado.";
+    return "duplicateAccount";
   }
   return undefined;
 }
@@ -51,22 +54,22 @@ export async function access() {
 
 async function requireAccess() {
   const session = await access();
-  if (!session) throw new IdentityError("Entre para continuar.");
+  if (!session) throw new IdentityError("signInRequired");
   return session;
 }
 
 export async function goToAccount(): Promise<never> {
   const session = await access();
-  redirect(session ? destination(session, new Date()) : "/");
+  redirect(session ? destination(session, new Date()) : identityPaths.signIn);
 }
 
 export async function authenticate(username: string, password: string) {
   const result = await login({ username, password, headers: await headers() });
-  if (!result) throw new IdentityError(LOGIN_ERROR);
+  if (!result) throw new IdentityError("signInFailed");
   const jar = await cookies();
   if (!result.proof) {
     jar.delete(CHALLENGE_COOKIE);
-    return "/acesso";
+    return identityPaths.access;
   }
   jar.set(CHALLENGE_COOKIE, result.proof, {
     httpOnly: true,
@@ -75,7 +78,7 @@ export async function authenticate(username: string, password: string) {
     path: "/",
     maxAge: challengeSeconds,
   });
-  return "/verificar";
+  return identityPaths.verifyMfa;
 }
 
 export async function signOut() {
@@ -90,10 +93,10 @@ export async function recover(
 ) {
   const name = username.trim().toLowerCase();
   if (!(await attempt("recovery", name, await headers())))
-    throw new IdentityError(LOGIN_ERROR);
+    throw new IdentityError("signInFailed");
   if (!(await recoverFactor({ username: name, password, code: code.trim() }))) {
     await recordFailure("mfa.recovery_failed");
-    throw new IdentityError(LOGIN_ERROR);
+    throw new IdentityError("signInFailed");
   }
   await clearAttempts("recovery", name);
 }
@@ -101,11 +104,11 @@ export async function recover(
 export async function changePassword(current: string, replacement: string) {
   const actor = await requireAccess();
   if (!(await attempt("change", actor.userId, await headers())))
-    throw new IdentityError("Tente novamente mais tarde.");
+    throw new IdentityError("tryAgainLater");
   await provision.change(actor, current, replacement);
   await clearAttempts("change", actor.userId);
-  if (actor.role === "user") return "/financeiro";
-  return actor.twoFactorEnabled ? "/admin" : "/configurar-mfa";
+  if (actor.role === "user") return identityPaths.financialWorkspace;
+  return actor.twoFactorEnabled ? identityPaths.admin : identityPaths.setupMfa;
 }
 
 export async function createAccount(input: {
@@ -122,8 +125,8 @@ export async function resetPassword(userId: string) {
 
 export async function listAccounts() {
   const session = await access();
-  if (!session || destination(session, new Date()) !== "/admin")
-    redirect("/acesso");
+  if (!session || destination(session, new Date()) !== identityPaths.admin)
+    redirect(identityPaths.access);
   return database().user.findMany({
     where: { role: "user" },
     select: {

@@ -53,11 +53,14 @@ describe("session expiration", () => {
 
 describe("post-login routing", () => {
   it.each([
-    [{ temporaryPasswordUntil: new Date(now.getTime() + 1) }, "/trocar-senha"],
+    [
+      { temporaryPasswordUntil: new Date(now.getTime() + 1) },
+      "/change-password",
+    ],
     [{ temporaryPasswordUntil: now }, "/"],
-    [{ role: "user", twoFactorEnabled: false }, "/financeiro"],
-    [{ twoFactorEnabled: false }, "/configurar-mfa"],
-    [{ mfaVerifiedAt: null }, "/verificar"],
+    [{ role: "user", twoFactorEnabled: false }, "/financial-workspace"],
+    [{ twoFactorEnabled: false }, "/setup-mfa"],
+    [{ mfaVerifiedAt: null }, "/verify-mfa"],
     [{}, "/admin"],
   ] satisfies [Partial<Access>, string][])(
     "routes %j to %s",

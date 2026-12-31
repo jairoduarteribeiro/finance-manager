@@ -9,45 +9,50 @@ import {
   type FormState,
 } from "../../../../src/modules/identity/presentation/components";
 
+import { getMessages } from "../../../../src/modules/identity/presentation/messages";
+
+const { admin, common, financialWorkspace, mfa, passwordChange, signIn } =
+  getMessages();
+
 export const meta = definePrototype({
-  title: "Entrada e administração",
+  title: "Sign-in and administration",
   states: [
-    { id: "default", label: "Entrar" },
-    { id: "password", label: "Troca de senha" },
-    { id: "enroll", label: "Configurar MFA" },
-    { id: "verify", label: "Confirmar MFA" },
-    { id: "admin", label: "Cadastrar usuário" },
-    { id: "workspace", label: "Área financeira" },
+    { id: "default", label: "Sign in" },
+    { id: "password", label: "Password change" },
+    { id: "enroll", label: "Set up MFA" },
+    { id: "verify", label: "Verify MFA" },
+    { id: "admin", label: "Create user" },
+    { id: "workspace", label: "Financial workspace" },
   ],
 });
 
 const demo = (): Promise<FormState> =>
-  Promise.resolve({ error: "Exemplo para revisão de interface." });
+  Promise.resolve({ error: "operationFailed" });
 const demoCreate = (): Promise<FormState> =>
-  Promise.resolve({ password: "Exemplo-privado-de-interface" });
+  Promise.resolve({ password: "sample-temporary-password" });
 
 function Password() {
   return (
     <Panel
-      title="Trocar senha"
-      description="Defina sua senha pessoal para continuar."
+      title={passwordChange.title}
+      description={passwordChange.temporaryPrompt}
     >
-      <IdentityForm action={demo} label="Salvar nova senha">
+      <IdentityForm action={demo} label={passwordChange.submit}>
         <Field
-          label="Senha temporária"
+          label={common.temporaryPassword}
           name="password"
           type="password"
           autoComplete="current-password"
         />
         <Field
-          label="Nova senha"
+          label={passwordChange.replacement}
           name="new"
           type="password"
           autoComplete="new-password"
-          hint="De 15 a 128 caracteres."
+          hint={passwordChange.replacementHint}
         />
         <Field
-          label="Confirme a nova senha"
+          label={passwordChange.confirmation}
           name="confirmation"
           type="password"
           autoComplete="new-password"
@@ -60,17 +65,17 @@ function Password() {
 function Admin() {
   return (
     <Panel
-      title="Criar usuário"
+      title={admin.createUser}
       description="A senha temporária é gerada ao criar a conta."
     >
-      <IdentityForm action={demoCreate} label="Criar usuário">
-        <Field label="Nome" name="name" />
+      <IdentityForm action={demoCreate} label={admin.createUser}>
+        <Field label={common.name} name="name" />
         <Field
-          label="Nome de usuário"
+          label={common.username}
           name="username"
-          hint="De 8 a 20 letras minúsculas, de a a z."
+          hint={admin.usernameHint}
         />
-        <Field label="E-mail" name="email" type="email" />
+        <Field label={common.email} name="email" type="email" />
       </IdentityForm>
     </Panel>
   );
@@ -84,14 +89,14 @@ export default function Identity({ state }: PrototypeProps) {
       return <Admin />;
     case "enroll":
       return (
-        <Panel title="Configurar segundo fator">
+        <Panel title={mfa.setupTitle}>
           <SetupMfa begin={demo} finish={demo} />
         </Panel>
       );
     case "verify":
       return (
-        <Panel title="Confirmar acesso">
-          <IdentityForm action={demo} label="Confirmar">
+        <Panel title={mfa.title}>
+          <IdentityForm action={demo} label={mfa.submit}>
             <CodeField />
           </IdentityForm>
         </Panel>
@@ -99,19 +104,16 @@ export default function Identity({ state }: PrototypeProps) {
     case "workspace":
       return (
         <Panel
-          title="Área financeira"
-          description="Olá, Alex. Você está na área compartilhada."
+          title={financialWorkspace.title}
+          description={financialWorkspace.greeting("Alex")}
         >
           <span>Conta de exemplo</span>
         </Panel>
       );
     default:
       return (
-        <Panel
-          title="Entrar"
-          description="Acesse sua conta no Finance Manager."
-        >
-          <IdentityForm action={demo} label="Entrar">
+        <Panel title={signIn.title} description={signIn.description}>
+          <IdentityForm action={demo} label={signIn.title}>
             <LoginFields />
           </IdentityForm>
         </Panel>

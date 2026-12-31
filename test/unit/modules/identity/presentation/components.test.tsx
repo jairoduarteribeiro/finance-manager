@@ -46,7 +46,7 @@ describe("identity forms", () => {
       </IdentityForm>,
     );
     fireEvent.change(screen.getByLabelText("Nome"), {
-      target: { value: "Pessoa de teste" },
+      target: { value: "Test Account" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Criar usuário" }));
     expect(
@@ -57,7 +57,7 @@ describe("identity forms", () => {
       ).hasAttribute("disabled"),
     ).toBe(true);
     await waitFor(() => {
-      expect(action.mock.calls[0]?.[1].get("name")).toBe("Pessoa de teste");
+      expect(action.mock.calls[0]?.[1].get("name")).toBe("Test Account");
     });
     resolve({ password: "example-temporary-password" });
     expect((await screen.findByRole("status")).textContent).toContain(
@@ -66,9 +66,7 @@ describe("identity forms", () => {
   });
 
   it("announces a rejected reset without displaying a credential", async () => {
-    const action = vi
-      .fn()
-      .mockResolvedValue({ error: "Confirme o segundo fator." });
+    const action = vi.fn().mockResolvedValue({ error: "secondFactorRequired" });
     render(
       <IdentityForm action={action} label="Redefinir" secondary>
         <input type="hidden" name="userId" value="member" />
@@ -76,7 +74,7 @@ describe("identity forms", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Redefinir" }));
     expect((await screen.findByRole("alert")).textContent).toBe(
-      "Confirme o segundo fator.",
+      "Confirme o segundo fator para continuar.",
     );
     expect(screen.queryByRole("status")).toBeNull();
   });

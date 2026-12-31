@@ -163,7 +163,7 @@ interactive terminal with the direct URL for the intended environment available
 as `DATABASE_URL_UNPOOLED`. Generate the Prisma client first.
 
 ```bash
-bun run identity:operator seed operadorprincipal operador@example.test "Operador"
+bun run identity:operator seed primaryoperator operator@example.test "Operator"
 bun run identity:operator recover-password
 bun run identity:operator recover-mfa
 ```

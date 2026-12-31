@@ -49,7 +49,7 @@ async function requireAdministrator(
 ) {
   const access = await lockedAccess(store, actor);
   if (!access || !freshAdministrator(access, new Date())) {
-    throw new IdentityError("Confirme o segundo fator para continuar.");
+    throw new IdentityError("secondFactorRequired");
   }
 }
 
@@ -78,8 +78,7 @@ export const accountWriter: AccountWriter = {
           credentialVersion: { increment: 1 },
         },
       });
-      if (!updated.count)
-        throw new IdentityError("Conta de usuário não encontrada.");
+      if (!updated.count) throw new IdentityError("accountNotFound");
       await setCredential(store, userId, secret.hash);
       await revokeCredentials(store, userId);
       await store.auditEvent.create({

@@ -100,13 +100,13 @@ describe("Next MFA enrollment", () => {
   });
 
   it("rejects a weak current password, unavailable enrollment, and exhausted attempts", async () => {
-    await expect(beginMfa("short")).rejects.toThrow("senha atual");
+    await expect(beginMfa("short")).rejects.toThrow("invalidCurrentPassword");
     mocks.getAccess.mockResolvedValueOnce(null);
-    await expect(beginMfa(password)).rejects.toThrow("indisponível");
+    await expect(beginMfa(password)).rejects.toThrow("mfaSetupUnavailable");
     mocks.enrollmentAllowed.mockResolvedValueOnce(false);
-    await expect(beginMfa(password)).rejects.toThrow("indisponível");
+    await expect(beginMfa(password)).rejects.toThrow("mfaSetupUnavailable");
     mocks.attempt.mockResolvedValueOnce(false);
-    await expect(beginMfa(password)).rejects.toThrow("tente novamente");
+    await expect(beginMfa(password)).rejects.toThrow("signInFailed");
     expect(mocks.enable).not.toHaveBeenCalled();
   });
 
@@ -114,8 +114,8 @@ describe("Next MFA enrollment", () => {
     mocks.enable
       .mockResolvedValueOnce({ method: "otp" })
       .mockRejectedValueOnce(new Error("auth failure"));
-    await expect(beginMfa(password)).rejects.toThrow("Confira a senha atual");
-    await expect(beginMfa(password)).rejects.toThrow("Confira a senha atual");
+    await expect(beginMfa(password)).rejects.toThrow("mfaSetupFailed");
+    await expect(beginMfa(password)).rejects.toThrow("mfaSetupFailed");
     expect(mocks.failure).toHaveBeenCalledWith("mfa.enrollment_failed");
   });
 });
@@ -157,15 +157,17 @@ describe("Next MFA verification", () => {
   });
 
   it("rejects malformed, unauthorized, or throttled requests before reaching the factor verifier", async () => {
-    await expect(verifyMfa("123", false)).rejects.toThrow("seis dígitos");
+    await expect(verifyMfa("123", false)).rejects.toThrow(
+      "mfaCodeMustHaveSixDigits",
+    );
     mocks.getAccess.mockResolvedValueOnce(null);
-    await expect(verifyMfa(code, true)).rejects.toThrow("indisponível");
+    await expect(verifyMfa(code, true)).rejects.toThrow("mfaSetupUnavailable");
     mocks.getAccess.mockResolvedValueOnce(null);
-    await expect(verifyMfa(code, false)).rejects.toThrow("Entre novamente");
+    await expect(verifyMfa(code, false)).rejects.toThrow("mfaSignInRequired");
     mocks.getAccess.mockResolvedValueOnce({ ...actor, role: "user" });
-    await expect(verifyMfa(code, false)).rejects.toThrow("indisponível");
+    await expect(verifyMfa(code, false)).rejects.toThrow("mfaSetupUnavailable");
     mocks.attempt.mockResolvedValueOnce(false);
-    await expect(verifyMfa(code, false)).rejects.toThrow("tente novamente");
+    await expect(verifyMfa(code, false)).rejects.toThrow("signInFailed");
     expect(mocks.verify).not.toHaveBeenCalled();
   });
 
@@ -179,9 +181,7 @@ describe("Next MFA verification", () => {
       mocks.getAccess
         .mockResolvedValueOnce(actor)
         .mockResolvedValueOnce(confirmed);
-      await expect(verifyMfa(code, false)).rejects.toThrow(
-        "já usado ou expirado",
-      );
+      await expect(verifyMfa(code, false)).rejects.toThrow("invalidMfaCode");
       expect(mocks.failure).toHaveBeenCalledWith("mfa.verification_failed");
       expect(mocks.complete).not.toHaveBeenCalled();
     },
@@ -189,9 +189,7 @@ describe("Next MFA verification", () => {
 
   it("rejects replayed factor proofs", async () => {
     mocks.recordTotp.mockResolvedValueOnce(false);
-    await expect(verifyMfa(code, false)).rejects.toThrow(
-      "já usado ou expirado",
-    );
+    await expect(verifyMfa(code, false)).rejects.toThrow("invalidMfaCode");
     expect(mocks.complete).not.toHaveBeenCalled();
     expect(mocks.removeCookie).not.toHaveBeenCalled();
   });

@@ -1,9 +1,11 @@
 "use client";
 
 import { useActionState, useId, type ReactNode } from "react";
+import { useMessages } from "./locale";
+import type { FormErrorCode } from "./messages";
 
 export type FormState = {
-  error?: string;
+  error?: FormErrorCode;
   password?: string;
   codes?: string[];
   qr?: string;
@@ -58,22 +60,20 @@ export function IdentityForm(props: {
   label: string;
   secondary?: boolean;
 }) {
+  const { common, errors } = useMessages();
   const [state, submit, pending] = useActionState(props.action, {});
   return (
     <form className="identity-form" action={submit}>
       {props.children}
       {state.error && (
         <p role="alert" className="form-error">
-          {state.error}
+          {errors[state.error]}
         </p>
       )}
       {state.password && (
         <div role="status" className="notice">
-          <strong>Senha temporária</strong>
-          <p>
-            Copie agora e entregue por um canal privado. A senha expira em 24
-            horas.
-          </p>
+          <strong>{common.temporaryPassword}</strong>
+          <p>{common.temporaryPasswordInstructions}</p>
           <code className="secret">{state.password}</code>
         </div>
       )}
@@ -82,18 +82,19 @@ export function IdentityForm(props: {
         type="submit"
         disabled={pending}
       >
-        {pending ? "Aguarde…" : props.label}
+        {pending ? common.pending : props.label}
       </button>
     </form>
   );
 }
 
 export function LoginFields() {
+  const { common } = useMessages();
   return (
     <>
-      <Field label="Nome de usuário" name="username" autoComplete="username" />
+      <Field label={common.username} name="username" autoComplete="username" />
       <Field
-        label="Senha"
+        label={common.password}
         name="password"
         type="password"
         autoComplete="current-password"
@@ -103,11 +104,6 @@ export function LoginFields() {
 }
 
 export function CodeField() {
-  return (
-    <Field
-      label="Código do autenticador"
-      name="code"
-      autoComplete="one-time-code"
-    />
-  );
+  const { mfa } = useMessages();
+  return <Field label={mfa.code} name="code" autoComplete="one-time-code" />;
 }

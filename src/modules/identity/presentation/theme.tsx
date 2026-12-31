@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import { useMessages } from "./locale";
+
 const choices = ["system", "light", "dark"] as const;
 type Theme = (typeof choices)[number];
 
@@ -12,10 +14,11 @@ function current(): Theme {
 }
 
 export function ThemePicker() {
+  const { shell } = useMessages();
   const [selected, setSelected] = useState<Theme>(current);
   return (
     <label className="theme">
-      <span>Tema</span>
+      <span>{shell.themeLabel}</span>
       <select
         value={selected}
         suppressHydrationWarning
@@ -31,9 +34,9 @@ export function ThemePicker() {
           }
         }}
       >
-        <option value="system">Sistema</option>
-        <option value="light">Claro</option>
-        <option value="dark">Escuro</option>
+        <option value="system">{shell.system}</option>
+        <option value="light">{shell.light}</option>
+        <option value="dark">{shell.dark}</option>
       </select>
     </label>
   );
