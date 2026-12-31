@@ -1,0 +1,8 @@
+{
+  "recommendations": [
+    "timonwong.shellcheck",
+    "davidanson.vscode-markdownlint",
+    "github.vscode-github-actions",
+    "exiasr.hadolint"
+  ]
+}

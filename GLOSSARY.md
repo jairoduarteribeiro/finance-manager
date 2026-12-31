@@ -4,6 +4,9 @@ Este contexto controla quem pode entrar no Finance Manager e quais áreas cada c
 
 ## Linguagem
 
+<!-- O modelo do glossário usa negrito para os termos. -->
+<!-- markdownlint-disable MD036 -->
+
 **Conta**
 
 Identidade de uma pessoa no Finance Manager. Reúne nome, **Nome de usuário**, **E-mail de contato**, senha e **Perfil de acesso**.

@@ -13,6 +13,7 @@ run_checks() {
   git checkout-index --all --prefix="$snapshot/"
   ln -s "$PWD/node_modules" "$snapshot/node_modules"
   cd "$snapshot"
+  bun run lint:files
   bun run db:generate
   bun run typecheck
   bun run test:unit

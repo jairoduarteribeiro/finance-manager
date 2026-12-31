@@ -46,6 +46,24 @@ jobs:
       - name: Check Prettier formatting
         run: bun run format:check
 
+  file-lint:
+    name: Lint shell, Markdown, workflows and Dockerfile
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - *install
+      - name: Install native linters
+        run: |
+          sh scripts/install-quality-tools.sh "$RUNNER_TEMP/quality-tools"
+          echo "$RUNNER_TEMP/quality-tools" >> "$GITHUB_PATH"
+      - name: Check repository files
+        run: bun run lint:files
+
   typecheck:
     name: Typecheck
     runs-on: ubuntu-latest
@@ -106,7 +124,7 @@ jobs:
   quality-gate:
     name: Quality gate
     if: ${{ always() }}
-    needs: [lint, format, typecheck, build, tests, e2e]
+    needs: [lint, format, file-lint, typecheck, build, tests, e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

@@ -1,3 +1,5 @@
+# Finance Manager
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started
@@ -38,6 +40,7 @@ requires updating the existing database credentials as well.
 | Command                    | What it runs                                                                                         |
 | -------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `bun run lint`             | ESLint, including Clean Code rules and [architecture boundaries](docs/adr/0001-module-boundaries.md) |
+| `bun run lint:files`       | ShellCheck, markdownlint, actionlint, and Hadolint                                                   |
 | `bun run typecheck`        | Next.js route type generation and TypeScript                                                         |
 | `bun run format:check`     | Prettier with Tailwind class sorting. Run `bun run format` to apply fixes.                           |
 | `bun run test`             | Unit and integration tests. Run `bun run test:watch` while developing.                               |
@@ -47,13 +50,15 @@ requires updating the existing database credentials as well.
 | `bun run test:e2e`         | Chromium tests in `e2e/**/*.spec.ts` against a production build on port 3100                         |
 
 The pre-commit hook applies ESLint and Prettier fixes to staged files, then
-typechecks and runs unit tests against the staged tree. Commits from the host
-use the running dev container. In an existing dev container, run `bun ci`,
+runs the file linters, typechecks, and runs unit tests against the staged tree.
+Commits from the host use the running dev container. A new dev container sets up
+the linters automatically. In an existing dev container, run
+`sudo sh scripts/install-quality-tools.sh /usr/local/bin`, `bun ci`,
 `bun run hooks:install`, and `bun run test:e2e:install` to finish setup.
 
-GitHub Actions requires formatting, lint, typecheck, build, coverage, and
-end-to-end tests through the **Quality gate**. Unit, integration, and E2E
-suites must each contain tests. The combined Vitest run enforces a global
+GitHub Actions requires formatting, code lint, file lint, typecheck, build,
+coverage, and end-to-end tests through the **Quality gate**. Unit, integration,
+and E2E suites must each contain tests. The combined Vitest run enforces a global
 minimum of 90% for statements, branches, functions, and lines across
 `src/modules` and `src/shared`, excluding tests, composition roots, and
 generated source. The workflow run's **Summary** shows totals and per-file
@@ -108,7 +113,7 @@ docker run --rm --env-file .env.docker-production \
 
 ## Database access and tests
 
-Open http://localhost:5050 and sign in with `PGADMIN_DEFAULT_EMAIL` and
+Open <http://localhost:5050> and sign in with `PGADMIN_DEFAULT_EMAIL` and
 `PGADMIN_DEFAULT_PASSWORD` from `.devcontainer/.env`. The Development server
 is registered on first initialization. Enter `POSTGRES_PASSWORD` to connect.
 pgAdmin stores its settings in the `pgadmin-data` volume.

@@ -10,7 +10,7 @@
       "packages": "ripgrep"
     }
   },
-  "postCreateCommand": "bun ci && bun run hooks:install && bun run test:e2e:install",
+  "postCreateCommand": "sudo sh scripts/install-quality-tools.sh /usr/local/bin && bun ci && bun run hooks:install && bun run test:e2e:install",
   "customizations": {
     "vscode": {
       "extensions": [
@@ -19,7 +19,11 @@
         "esbenp.prettier-vscode",
         "vitest.explorer",
         "ms-playwright.playwright",
-        "Gruntfuggly.todo-tree"
+        "Gruntfuggly.todo-tree",
+        "timonwong.shellcheck",
+        "davidanson.vscode-markdownlint",
+        "github.vscode-github-actions",
+        "exiasr.hadolint"
       ],
       "settings": {
         "editor.defaultFormatter": "esbenp.prettier-vscode",
