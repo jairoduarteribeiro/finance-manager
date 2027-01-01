@@ -12,6 +12,7 @@ it("starts from the document theme and stores an explicit selection", async () =
   document.documentElement.dataset.theme = "dark";
   render(<ThemePicker />);
   const picker = screen.getByRole("combobox", { name: "Tema" });
+  expect(screen.getByText("Tema").getAttribute("aria-hidden")).toBe("true");
   expect(picker.textContent).toContain("Escuro");
   fireEvent.click(picker);
   fireEvent.click(await screen.findByRole("option", { name: "Claro" }));

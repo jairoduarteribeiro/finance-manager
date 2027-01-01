@@ -2,8 +2,8 @@ import { ArrowLeftIcon } from "lucide-react";
 import Link from "next/link";
 
 import { identityPaths } from "@/modules/identity/composition";
-import { Panel } from "@/modules/identity/presentation/components";
 import { getMessages } from "@/modules/identity/presentation/messages";
+import { Panel } from "@/modules/identity/presentation/panel";
 import { Button } from "@/shared/presentation/ui/button";
 
 export default function NotFound() {

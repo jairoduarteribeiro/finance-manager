@@ -8,9 +8,9 @@ import {
   identityPaths,
   verifyMfaPath,
 } from "@/modules/identity/composition";
-import { Panel } from "@/modules/identity/presentation/components";
 import { DismissibleSuccessAlert } from "@/modules/identity/presentation/dismissible-alert";
 import { getMessages } from "@/modules/identity/presentation/messages";
+import { Panel } from "@/modules/identity/presentation/panel";
 import { RecoveryCodesCard } from "@/modules/identity/presentation/recovery-codes";
 import { Alert, AlertDescription } from "@/shared/presentation/ui/alert";
 import { Button } from "@/shared/presentation/ui/button";

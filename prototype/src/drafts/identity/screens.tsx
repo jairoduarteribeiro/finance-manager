@@ -10,13 +10,11 @@ import {
   AccountStatusBadge,
   MfaStatusBadge,
 } from "../../../../src/modules/identity/presentation/account-status";
-import {
-  Panel,
-  type FormState,
-} from "../../../../src/modules/identity/presentation/components";
+import type { FormState } from "../../../../src/modules/identity/presentation/components";
 import { ConfirmIdentityForm } from "../../../../src/modules/identity/presentation/confirm-action";
 import { CreateAccountForm } from "../../../../src/modules/identity/presentation/create-account-form";
 import { getMessages } from "../../../../src/modules/identity/presentation/messages";
+import { Panel } from "../../../../src/modules/identity/presentation/panel";
 import { RecoveryCodesCard } from "../../../../src/modules/identity/presentation/recovery-codes";
 import {
   Alert,
@@ -130,9 +128,7 @@ export function AdminPanel() {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <Card>
           <CardHeader>
-            <CardTitle className="text-xl sm:text-2xl">
-              {admin.createUser}
-            </CardTitle>
+            <CardTitle>{admin.createUser}</CardTitle>
             <CardDescription>{admin.createUserDescription}</CardDescription>
           </CardHeader>
           <CardContent>
@@ -141,7 +137,7 @@ export function AdminPanel() {
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-xl sm:text-2xl">
+            <CardTitle className="flex items-center gap-2">
               <UsersIcon className="size-5 text-muted-foreground" aria-hidden />
               {admin.users}
             </CardTitle>

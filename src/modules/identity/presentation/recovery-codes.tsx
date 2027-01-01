@@ -137,7 +137,10 @@ export function IssueRecoveryCodes(props: {
           disabled={pending}
         >
           {pending && (
-            <Loader2Icon className="size-4 animate-spin" aria-hidden />
+            <Loader2Icon
+              className="size-4 animate-spin motion-reduce:animate-none"
+              aria-hidden
+            />
           )}
           {pending ? mfa.generatingRecoveryCodes : props.label}
         </Button>
@@ -154,10 +157,7 @@ export function RecoveryCodesCard(props: {
   return (
     <Card aria-labelledby={props.headingId}>
       <CardHeader>
-        <CardTitle
-          id={props.headingId}
-          className="flex items-center gap-2 text-xl sm:text-2xl"
-        >
+        <CardTitle id={props.headingId} className="flex items-center gap-2">
           <KeyRoundIcon className="size-5 text-muted-foreground" aria-hidden />
           {mfa.recoveryCodesTitle}
         </CardTitle>

@@ -35,9 +35,9 @@ export default function RootLayout({
           <a className="skip" href="#content">
             {shell.skipToContent}
           </a>
-          <header className="flex items-center justify-between gap-4 border-b border-border bg-card px-[clamp(1rem,5vw,4rem)] py-3.5">
+          <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border bg-card px-[clamp(1rem,5vw,4rem)] py-2.5">
             <Link
-              className="inline-flex items-center gap-2.5 font-semibold tracking-tight text-foreground no-underline"
+              className="inline-flex min-h-11 items-center gap-2.5 font-semibold tracking-tight text-foreground no-underline"
               href="/access"
               prefetch={false}
             >

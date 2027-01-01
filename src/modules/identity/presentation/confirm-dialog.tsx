@@ -40,7 +40,10 @@ export function ConfirmSubmitButton(props: {
           disabled={props.pending}
         >
           {props.pending && (
-            <Loader2Icon className="size-4 animate-spin" aria-hidden />
+            <Loader2Icon
+              className="size-4 animate-spin motion-reduce:animate-none"
+              aria-hidden
+            />
           )}
           {props.pending ? (props.pendingLabel ?? common.pending) : props.label}
         </Button>

@@ -12,10 +12,10 @@ import {
 import {
   Field,
   IdentityForm,
-  Panel,
 } from "@/modules/identity/presentation/components";
 import { PasswordChangeFields } from "@/modules/identity/presentation/interactive-fields";
 import { getMessages } from "@/modules/identity/presentation/messages";
+import { Panel } from "@/modules/identity/presentation/panel";
 import { Button } from "@/shared/presentation/ui/button";
 import { Separator } from "@/shared/presentation/ui/separator";
 import { changeAction } from "../actions";

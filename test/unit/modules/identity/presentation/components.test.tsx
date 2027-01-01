@@ -5,11 +5,9 @@ import {
   MfaStatusBadge,
 } from "@/modules/identity/presentation/account-status";
 import {
-  CodeField,
   Field,
   IdentityForm,
   LoginFields,
-  Panel,
   type FormState,
 } from "@/modules/identity/presentation/components";
 import { ConfirmIdentityForm } from "@/modules/identity/presentation/confirm-action";
@@ -20,6 +18,8 @@ import {
 import { CreateAccountForm } from "@/modules/identity/presentation/create-account-form";
 import { DismissibleSuccessAlert } from "@/modules/identity/presentation/dismissible-alert";
 import { PasswordChangeFields } from "@/modules/identity/presentation/interactive-fields";
+import { OtpField } from "@/modules/identity/presentation/otp-field";
+import { Panel } from "@/modules/identity/presentation/panel";
 import {
   IssueRecoveryCodes,
   RecoveryCodesCard,
@@ -35,11 +35,14 @@ describe("identity forms", () => {
     render(
       <Panel title="Entrar" description="Conta pessoal">
         <LoginFields />
-        <CodeField />
+        <OtpField />
         <Field label="Nova senha" name="new" hint="Mínimo de 15 caracteres." />
       </Panel>,
     );
     expect(screen.getByRole("region", { name: "Entrar" })).toBeDefined();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Entrar" }),
+    ).toBeDefined();
     expect(screen.getByText("Conta pessoal")).toBeDefined();
     expect(
       screen.getByLabelText("Nome de usuário").getAttribute("autocomplete"),
@@ -116,17 +119,110 @@ describe("identity forms", () => {
 });
 
 describe("interactive feedback and helpers", () => {
-  it("updates password checklist live as the user types", () => {
+  it("updates password checklist live as the user types with screen-reader states", () => {
     render(<PasswordChangeFields />);
-    expect(screen.getByText("Pelo menos 15 caracteres (0/15)")).toBeDefined();
+    const replacement = screen.getByLabelText("Nova senha");
+    const confirmation = screen.getByLabelText("Confirme a nova senha");
+    const hint = screen.getByText(
+      "De 15 a 128 caracteres. Frases-senha são recomendadas.",
+    );
+    expect(replacement.getAttribute("aria-describedby")).toContain(hint.id);
+    expect(confirmation.getAttribute("aria-describedby")).toBeTruthy();
+
+    const minRule = screen.getByText("Pelo menos 15 caracteres (0/15)");
+    expect(minRule.closest("li")?.textContent).toContain("Pendente:");
+    const maxRule = screen.getByText("No máximo 128 caracteres");
+    expect(maxRule.closest("li")?.textContent).toContain("Atendido:");
+    const upperTip = screen.getByText("Letra maiúscula (A–Z)");
+    expect(upperTip.closest("li")?.textContent).toContain("Dica opcional:");
+
+    fireEvent.change(replacement, {
+      target: { value: "MinhaSenhaForte123!" },
+    });
+    fireEvent.change(confirmation, {
+      target: { value: "MinhaSenhaForte123!" },
+    });
+    expect(
+      screen.getByText("Pelo menos 15 caracteres (15/15)").closest("li")
+        ?.textContent,
+    ).toContain("Atendido:");
+    expect(
+      screen.getByText("As senhas coincidem").closest("li")?.textContent,
+    ).toContain("Atendido:");
+    expect(
+      screen.getByText("Letra maiúscula (A–Z)").closest("li")?.textContent,
+    ).toContain("Dica atendida:");
+
+    fireEvent.change(replacement, { target: { value: "a".repeat(129) } });
+    expect(
+      screen.getByText("No máximo 128 caracteres").closest("li")?.textContent,
+    ).toContain("Não atendido:");
+  });
+
+  it("marks only unambiguous single-field server errors with aria-invalid", async () => {
+    const createAction = vi
+      .fn<(state: FormState, form: FormData) => Promise<FormState>>()
+      .mockResolvedValueOnce({ error: "invalidEmail" })
+      .mockResolvedValueOnce({ error: "duplicateAccount" });
+    const { unmount } = render(<CreateAccountForm action={createAction} />);
+    fireEvent.change(screen.getByLabelText("Nome"), {
+      target: { value: "Maria Silva" },
+    });
+    fireEvent.change(screen.getByLabelText("Nome de usuário"), {
+      target: { value: "mariasilva" },
+    });
+    fireEvent.change(screen.getByLabelText("E-mail"), {
+      target: { value: "maria@example.test" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Criar usuário" }));
+    const alert = await screen.findByRole("alert");
+    expect(screen.getByLabelText("E-mail").getAttribute("aria-invalid")).toBe(
+      "true",
+    );
+    expect(
+      screen.getByLabelText("E-mail").getAttribute("aria-describedby"),
+    ).toBe(alert.id);
+    expect(screen.getByLabelText("Nome").hasAttribute("aria-invalid")).toBe(
+      false,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Criar usuário" }));
+    await waitFor(() => {
+      expect(screen.getByLabelText("E-mail").hasAttribute("aria-invalid")).toBe(
+        false,
+      );
+    });
+    unmount();
+
+    const changeAction = vi
+      .fn<(state: FormState, form: FormData) => Promise<FormState>>()
+      .mockResolvedValueOnce({ error: "passwordsDoNotMatch" });
+    render(
+      <IdentityForm action={changeAction} label="Salvar">
+        <PasswordChangeFields />
+      </IdentityForm>,
+    );
     fireEvent.change(screen.getByLabelText("Nova senha"), {
       target: { value: "MinhaSenhaForte123!" },
     });
     fireEvent.change(screen.getByLabelText("Confirme a nova senha"), {
-      target: { value: "MinhaSenhaForte123!" },
+      target: { value: "OutraSenhaForte123!" },
     });
-    expect(screen.getByText("Pelo menos 15 caracteres (15/15)")).toBeDefined();
-    expect(screen.getByText("As senhas coincidem")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    const mismatchAlert = await screen.findByRole("alert");
+    expect(
+      screen
+        .getByLabelText("Confirme a nova senha")
+        .getAttribute("aria-invalid"),
+    ).toBe("true");
+    expect(
+      screen
+        .getByLabelText("Confirme a nova senha")
+        .getAttribute("aria-describedby"),
+    ).toContain(mismatchAlert.id);
+    expect(
+      screen.getByLabelText("Nova senha").hasAttribute("aria-invalid"),
+    ).toBe(false);
   });
 
   it("preserves non-sensitive fields on error and clears on success when creating accounts", async () => {
@@ -289,17 +385,20 @@ describe("interactive feedback and helpers", () => {
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
 
     render(
-      <>
+      <main id="content" tabIndex={-1}>
         <CopyButton value="secret-value" />
         <DownloadCodesButton codes={["code-1", "code-2"]} />
         <DismissibleSuccessAlert message="Senha atualizada." />
-      </>,
+      </main>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Copiar" }));
     expect(
       await screen.findByRole("button", { name: "Copiado!" }),
     ).toBeDefined();
     expect(writeText).toHaveBeenCalledWith("secret-value");
+    expect(document.querySelector('[aria-live="polite"]')?.textContent).toBe(
+      "Copiado!",
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "Baixar .txt" }));
     expect(createObjectURL).toHaveBeenCalled();
@@ -310,6 +409,23 @@ describe("interactive feedback and helpers", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Fechar aviso" }));
     expect(screen.queryByRole("status")).toBeNull();
+    expect(document.activeElement).toBe(document.getElementById("content"));
+  });
+
+  it("reports clipboard failures visibly and via a polite live region", async () => {
+    const writeText = vi.fn().mockRejectedValue(new Error("denied"));
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    render(<CopyButton value="secret-value" />);
+    fireEvent.click(screen.getByRole("button", { name: "Copiar" }));
+    expect(
+      await screen.findByRole("button", { name: "Não foi possível copiar." }),
+    ).toBeDefined();
+    expect(document.querySelector('[aria-live="polite"]')?.textContent).toBe(
+      "Não foi possível copiar.",
+    );
   });
 
   it("renders active, pending, and expired account status badges and MFA badges", () => {
@@ -332,6 +448,8 @@ describe("interactive feedback and helpers", () => {
     expect(screen.getByText("Senha temporária expirada")).toBeDefined();
     expect(screen.getByText("Segundo fator ativo")).toBeDefined();
     expect(screen.getByText("Segundo fator pendente")).toBeDefined();
-    expect(screen.getByText("Códigos de recuperação")).toBeDefined();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Códigos de recuperação" }),
+    ).toBeDefined();
   });
 });

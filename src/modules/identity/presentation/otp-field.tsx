@@ -11,6 +11,7 @@ import {
 } from "@/shared/presentation/ui/input-otp";
 import { Label } from "@/shared/presentation/ui/label";
 import { normalizeTotpCode } from "../application/rules";
+import { mergeDescribedBy, useFieldError } from "./form-error";
 import { useMessages } from "./locale";
 
 const OTP_LENGTH = 6;
@@ -25,6 +26,7 @@ export function OtpField() {
   const { mfa } = useMessages();
   const id = useId();
   const hintId = `${id}-hint`;
+  const codeError = useFieldError("code");
   const [value, setValue] = useState("");
 
   return (
@@ -48,7 +50,8 @@ export function OtpField() {
         }
         inputMode="numeric"
         autoComplete="one-time-code"
-        aria-describedby={hintId}
+        aria-invalid={codeError.invalid || undefined}
+        aria-describedby={mergeDescribedBy(hintId, codeError.errorId)}
         required
       >
         <InputOTPGroup>

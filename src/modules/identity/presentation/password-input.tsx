@@ -19,13 +19,13 @@ export function PasswordInput({ className, ...props }: PasswordInputProps) {
       <Input
         {...props}
         type={visible ? "text" : "password"}
-        className={cn("pr-11", className)}
+        className={cn("pr-12", className)}
       />
       <Button
         type="button"
         variant="ghost"
         size="icon-sm"
-        className="absolute top-1/2 right-1.5 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+        className="absolute top-1/2 right-0.5 size-10 -translate-y-1/2 text-muted-foreground hover:text-foreground"
         onClick={() => {
           setVisible((current) => !current);
         }}

@@ -10,13 +10,15 @@ import {
   MAX_USERNAME,
   MIN_USERNAME,
 } from "../application/rules";
-import { CheckRow } from "./interactive-fields";
+import { CheckRow } from "./check-row";
+import { mergeDescribedBy, useFieldError } from "./form-error";
 import { useMessages } from "./locale";
 
 export function UsernameChecklistField(props: { initialValue?: string }) {
   const { admin, common } = useMessages();
   const id = useId();
   const hintId = `${id}-hint`;
+  const usernameError = useFieldError("username");
   const [value, setValue] = useState(props.initialValue ?? "");
   const status = evaluateUsername(value);
 
@@ -36,7 +38,8 @@ export function UsernameChecklistField(props: { initialValue?: string }) {
         onChange={(event) => {
           setValue(event.target.value);
         }}
-        aria-describedby={hintId}
+        aria-invalid={usernameError.invalid || undefined}
+        aria-describedby={mergeDescribedBy(hintId, usernameError.errorId)}
       />
       <ul
         id={hintId}

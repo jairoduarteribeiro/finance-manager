@@ -7,6 +7,7 @@ import { Button } from "@/shared/presentation/ui/button";
 import { Input } from "@/shared/presentation/ui/input";
 import { Label } from "@/shared/presentation/ui/label";
 import type { FormAction } from "./components";
+import { FormErrorProvider, useFieldError } from "./form-error";
 import { FormErrorAlert, TemporaryPasswordNotice } from "./form-feedback";
 import { useMessages } from "./locale";
 import { UsernameChecklistField } from "./username-field";
@@ -22,6 +23,8 @@ function CreateAccountInputs(props: {
   const { common } = useMessages();
   const nameId = useId();
   const emailId = useId();
+  const nameError = useFieldError("name");
+  const emailError = useFieldError("email");
 
   return (
     <>
@@ -37,6 +40,8 @@ function CreateAccountInputs(props: {
           autoComplete="off"
           placeholder={common.namePlaceholder}
           value={props.name}
+          aria-invalid={nameError.invalid || undefined}
+          aria-describedby={nameError.errorId}
           onChange={(event) => {
             props.onNameChange(event.target.value);
           }}
@@ -59,6 +64,8 @@ function CreateAccountInputs(props: {
           autoComplete="off"
           placeholder={common.emailPlaceholder}
           value={props.email}
+          aria-invalid={emailError.invalid || undefined}
+          aria-describedby={emailError.errorId}
           onChange={(event) => {
             props.onEmailChange(event.target.value);
           }}
@@ -73,6 +80,7 @@ export function CreateAccountForm(props: {
   reverifyHref?: string;
 }) {
   const { admin, common } = useMessages();
+  const errorId = useId();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [resetKey, setResetKey] = useState(0);
@@ -92,21 +100,30 @@ export function CreateAccountForm(props: {
 
   return (
     <form className="grid gap-4" action={submit}>
-      <CreateAccountInputs
-        name={name}
-        email={email}
-        username={state.values?.username}
-        resetKey={resetKey}
-        onNameChange={setName}
-        onEmailChange={setEmail}
-      />
+      <FormErrorProvider error={state.error} errorId={errorId}>
+        <CreateAccountInputs
+          name={name}
+          email={email}
+          username={state.values?.username}
+          resetKey={resetKey}
+          onNameChange={setName}
+          onEmailChange={setEmail}
+        />
+      </FormErrorProvider>
       {state.error && (
-        <FormErrorAlert error={state.error} reverifyHref={props.reverifyHref} />
+        <FormErrorAlert
+          id={errorId}
+          error={state.error}
+          reverifyHref={props.reverifyHref}
+        />
       )}
       {state.password && <TemporaryPasswordNotice password={state.password} />}
       <Button type="submit" disabled={pending} className="w-full">
         {pending ? (
-          <Loader2Icon className="size-4 animate-spin" aria-hidden />
+          <Loader2Icon
+            className="size-4 animate-spin motion-reduce:animate-none"
+            aria-hidden
+          />
         ) : (
           <UserPlusIcon className="size-4" aria-hidden />
         )}

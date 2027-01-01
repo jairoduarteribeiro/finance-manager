@@ -10,11 +10,11 @@ import {
   AccountStatusBadge,
   MfaStatusBadge,
 } from "@/modules/identity/presentation/account-status";
-import { Panel } from "@/modules/identity/presentation/components";
 import { ConfirmIdentityForm } from "@/modules/identity/presentation/confirm-action";
 import { CreateAccountForm } from "@/modules/identity/presentation/create-account-form";
 import { DismissibleSuccessAlert } from "@/modules/identity/presentation/dismissible-alert";
 import { getMessages } from "@/modules/identity/presentation/messages";
+import { Panel } from "@/modules/identity/presentation/panel";
 import { RecoveryCodesCard } from "@/modules/identity/presentation/recovery-codes";
 import { Button } from "@/shared/presentation/ui/button";
 import {
@@ -32,9 +32,7 @@ function CreateAccount() {
   return (
     <Card aria-labelledby="create-heading">
       <CardHeader>
-        <CardTitle id="create-heading" className="text-xl sm:text-2xl">
-          {admin.createUser}
-        </CardTitle>
+        <CardTitle id="create-heading">{admin.createUser}</CardTitle>
         <CardDescription>{admin.createUserDescription}</CardDescription>
       </CardHeader>
       <CardContent>
@@ -55,10 +53,7 @@ function AccountList(props: {
   return (
     <Card aria-labelledby="accounts-heading">
       <CardHeader>
-        <CardTitle
-          id="accounts-heading"
-          className="flex items-center gap-2 text-xl sm:text-2xl"
-        >
+        <CardTitle id="accounts-heading" className="flex items-center gap-2">
           <UsersIcon className="size-5 text-muted-foreground" aria-hidden />
           {admin.users}
         </CardTitle>

@@ -26,7 +26,10 @@ export function IdentityBoundary({ children }: { children: ReactNode }) {
           role="status"
           className="inline-flex items-center gap-2 text-sm text-muted-foreground"
         >
-          <Loader2Icon className="size-4 animate-spin" aria-hidden />
+          <Loader2Icon
+            className="size-4 animate-spin motion-reduce:animate-none"
+            aria-hidden
+          />
           {shell.loading}
         </p>
       }

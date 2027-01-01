@@ -7,12 +7,10 @@ import {
   identityPaths,
   safeMfaNextPath,
 } from "@/modules/identity/composition";
-import {
-  CodeField,
-  IdentityForm,
-  Panel,
-} from "@/modules/identity/presentation/components";
+import { IdentityForm } from "@/modules/identity/presentation/components";
 import { getMessages } from "@/modules/identity/presentation/messages";
+import { OtpField } from "@/modules/identity/presentation/otp-field";
+import { Panel } from "@/modules/identity/presentation/panel";
 import { Button } from "@/shared/presentation/ui/button";
 import { Separator } from "@/shared/presentation/ui/separator";
 import { verifyAction } from "../actions";
@@ -32,7 +30,7 @@ async function VerifyMfaScreen(props: {
         {nextPath !== identityPaths.access && (
           <input type="hidden" name="next" value={nextPath} />
         )}
-        <CodeField />
+        <OtpField />
       </IdentityForm>
       <Separator />
       <div className="grid gap-2">

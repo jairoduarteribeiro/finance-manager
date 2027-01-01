@@ -65,6 +65,9 @@ describe("MFA enrollment UI", () => {
     expect((await screen.findByRole("alert")).textContent).toBe(
       "Confira a senha atual.",
     );
+    expect(
+      screen.getByLabelText("Senha atual").getAttribute("aria-invalid"),
+    ).toBe("true");
     expect(screen.queryByRole("img")).toBeNull();
   });
 
@@ -99,6 +102,15 @@ describe("MFA enrollment UI", () => {
     await openSetup({ finishUrl });
     enterCode();
     expect((await screen.findByRole("alert")).textContent).toBe(message);
+    const expectInvalid =
+      body && "error" in body && body.error === "invalidMfaCode"
+        ? "true"
+        : null;
+    expect(
+      screen
+        .getByLabelText("Código do autenticador")
+        .getAttribute("aria-invalid"),
+    ).toBe(expectInvalid);
     expect(screen.queryByRole("status")).toBeNull();
   });
 

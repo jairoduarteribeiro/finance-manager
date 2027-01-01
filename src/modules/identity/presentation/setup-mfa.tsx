@@ -1,23 +1,16 @@
 "use client";
 
-import {
-  AlertCircleIcon,
-  CheckCircle2Icon,
-  Loader2Icon,
-  LockIcon,
-} from "lucide-react";
-import { useActionState, type ReactNode } from "react";
+import { CheckCircle2Icon, Loader2Icon, LockIcon } from "lucide-react";
+import { useActionState, useId, type ReactNode } from "react";
 
 import { Alert, AlertDescription } from "@/shared/presentation/ui/alert";
 import { Button } from "@/shared/presentation/ui/button";
-import {
-  CodeField,
-  Field,
-  type FormAction,
-  type FormState,
-} from "./components";
+import { Field, type FormAction, type FormState } from "./components";
 import { CopyButton } from "./copy-button";
+import { FormErrorProvider } from "./form-error";
+import { FormErrorAlert } from "./form-feedback";
 import { useMessages } from "./locale";
+import { OtpField } from "./otp-field";
 import {
   IssueRecoveryCodes,
   parseCodesResponse,
@@ -29,31 +22,32 @@ function SetupPrompt(props: {
   begin: (form: FormData) => void;
   starting: boolean;
 }) {
-  const { common, errors, mfa } = useMessages();
+  const { common, mfa } = useMessages();
+  const errorId = useId();
   return (
     <form action={props.begin} className="grid gap-4">
-      <Field
-        label={common.currentPassword}
-        name="password"
-        type="password"
-        autoComplete="current-password"
-        placeholder={common.currentPasswordPlaceholder}
-        hint={mfa.setupPasswordHint}
-        icon={
-          <LockIcon className="size-3.5 text-muted-foreground" aria-hidden />
-        }
-      />
+      <FormErrorProvider error={props.setup.error} errorId={errorId}>
+        <Field
+          label={common.currentPassword}
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          placeholder={common.currentPasswordPlaceholder}
+          hint={mfa.setupPasswordHint}
+          icon={
+            <LockIcon className="size-3.5 text-muted-foreground" aria-hidden />
+          }
+        />
+      </FormErrorProvider>
       {props.setup.error && (
-        <Alert variant="destructive" role="alert">
-          <AlertCircleIcon aria-hidden />
-          <AlertDescription className="mt-0">
-            {errors[props.setup.error]}
-          </AlertDescription>
-        </Alert>
+        <FormErrorAlert id={errorId} error={props.setup.error} />
       )}
       <Button disabled={props.starting} className="w-full">
         {props.starting && (
-          <Loader2Icon className="size-4 animate-spin" aria-hidden />
+          <Loader2Icon
+            className="size-4 animate-spin motion-reduce:animate-none"
+            aria-hidden
+          />
         )}
         {props.starting ? mfa.preparing : mfa.configure}
       </Button>
@@ -115,11 +109,12 @@ export function MfaConfirmForm(props: {
   submit: (form: FormData) => void;
   pending: boolean;
 }) {
-  const { errors, mfa } = useMessages();
+  const { mfa } = useMessages();
+  const errorId = useId();
   return (
     <form action={props.submit} className="grid gap-4">
       <p className="m-0 text-sm text-muted-foreground">{mfa.qrInstructions}</p>
-      <div className="flex justify-center rounded-lg border border-border bg-white p-3">
+      <div className="flex justify-center rounded-lg border border-border bg-qr-surface p-3">
         {/* eslint-disable-next-line @next/next/no-img-element -- Local in-memory QR code containing the enrollment secret. */}
         <img
           className="qr"
@@ -142,18 +137,18 @@ export function MfaConfirmForm(props: {
           </div>
         </div>
       )}
-      <CodeField />
+      <FormErrorProvider error={props.done.error} errorId={errorId}>
+        <OtpField />
+      </FormErrorProvider>
       {props.done.error && (
-        <Alert variant="destructive" role="alert">
-          <AlertCircleIcon aria-hidden />
-          <AlertDescription className="mt-0">
-            {errors[props.done.error]}
-          </AlertDescription>
-        </Alert>
+        <FormErrorAlert id={errorId} error={props.done.error} />
       )}
       <Button disabled={props.pending} className="w-full">
         {props.pending && (
-          <Loader2Icon className="size-4 animate-spin" aria-hidden />
+          <Loader2Icon
+            className="size-4 animate-spin motion-reduce:animate-none"
+            aria-hidden
+          />
         )}
         {props.pending ? mfa.verifying : mfa.confirmSetup}
       </Button>

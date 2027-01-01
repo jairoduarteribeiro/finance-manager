@@ -1,14 +1,8 @@
 "use client";
 
-import {
-  CheckCircle2Icon,
-  CircleIcon,
-  LockIcon,
-  XCircleIcon,
-} from "lucide-react";
+import { LockIcon } from "lucide-react";
 import { useId, useState } from "react";
 
-import { cn } from "@/shared/presentation/lib/utils";
 import { Label } from "@/shared/presentation/ui/label";
 import { Separator } from "@/shared/presentation/ui/separator";
 import {
@@ -16,33 +10,10 @@ import {
   MAX_PASSWORD,
   MIN_PASSWORD,
 } from "../application/rules";
+import { CheckRow } from "./check-row";
+import { mergeDescribedBy, useFieldError } from "./form-error";
 import { useMessages } from "./locale";
 import { PasswordInput } from "./password-input";
-
-export function CheckRow(props: {
-  met: boolean;
-  label: string;
-  tone?: "required" | "optional" | "error";
-}) {
-  const tone = props.tone ?? "required";
-  let Icon = CircleIcon;
-  let colorClass = "text-muted-foreground";
-  if (props.met) {
-    Icon = CheckCircle2Icon;
-    colorClass =
-      tone === "optional" ? "text-accent-foreground" : "text-success";
-  } else if (tone === "error") {
-    Icon = XCircleIcon;
-    colorClass = "text-destructive";
-  }
-
-  return (
-    <li className={cn("flex items-center gap-2 text-xs", colorClass)}>
-      <Icon className="size-3.5 shrink-0" aria-hidden />
-      <span>{props.label}</span>
-    </li>
-  );
-}
 
 function PasswordChecklist(props: {
   password: string;
@@ -109,8 +80,11 @@ function PasswordChecklist(props: {
 export function PasswordChangeFields() {
   const { passwordChange } = useMessages();
   const replacementId = useId();
+  const replacementHintId = `${replacementId}-hint`;
   const confirmationId = useId();
   const checklistId = useId();
+  const replacementError = useFieldError("replacement");
+  const confirmationError = useFieldError("confirmation");
   const [replacement, setReplacement] = useState("");
   const [confirmation, setConfirmation] = useState("");
 
@@ -131,9 +105,17 @@ export function PasswordChangeFields() {
           onChange={(event) => {
             setReplacement(event.target.value);
           }}
-          aria-describedby={checklistId}
+          aria-invalid={replacementError.invalid || undefined}
+          aria-describedby={mergeDescribedBy(
+            replacementHintId,
+            checklistId,
+            replacementError.errorId,
+          )}
         />
-        <small className="text-xs font-normal text-muted-foreground">
+        <small
+          id={replacementHintId}
+          className="text-xs font-normal text-muted-foreground"
+        >
           {passwordChange.replacementHint}
         </small>
       </div>
@@ -157,6 +139,11 @@ export function PasswordChangeFields() {
           onChange={(event) => {
             setConfirmation(event.target.value);
           }}
+          aria-invalid={confirmationError.invalid || undefined}
+          aria-describedby={mergeDescribedBy(
+            checklistId,
+            confirmationError.errorId,
+          )}
         />
       </div>
     </>

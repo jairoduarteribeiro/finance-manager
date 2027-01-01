@@ -4,19 +4,16 @@ import { Loader2Icon, LockIcon, UserIcon } from "lucide-react";
 import { useActionState, useId, type ReactNode } from "react";
 
 import { Button } from "@/shared/presentation/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/shared/presentation/ui/card";
 import { Input } from "@/shared/presentation/ui/input";
 import { Label } from "@/shared/presentation/ui/label";
+import {
+  FormErrorProvider,
+  mergeDescribedBy,
+  useFieldError,
+} from "./form-error";
 import { FormErrorAlert, TemporaryPasswordNotice } from "./form-feedback";
 import { useMessages } from "./locale";
 import type { FormErrorCode } from "./messages";
-import { OtpField } from "./otp-field";
 import { PasswordInput } from "./password-input";
 
 export type FormState = {
@@ -33,29 +30,6 @@ export type FormAction = (
   data: FormData,
 ) => Promise<FormState>;
 
-export function Panel(props: {
-  title: string;
-  description?: string;
-  className?: string;
-  children: ReactNode;
-}) {
-  const titleId = useId();
-  return (
-    <Card
-      aria-labelledby={titleId}
-      className={props.className ?? "w-full max-w-[29rem]"}
-    >
-      <CardHeader>
-        <CardTitle id={titleId}>{props.title}</CardTitle>
-        {props.description && (
-          <CardDescription>{props.description}</CardDescription>
-        )}
-      </CardHeader>
-      <CardContent>{props.children}</CardContent>
-    </Card>
-  );
-}
-
 export function Field(props: {
   label: string;
   name: string;
@@ -67,6 +41,8 @@ export function Field(props: {
   icon?: ReactNode;
 }) {
   const id = useId();
+  const fieldError = useFieldError(props.name);
+  const hintId = props.hint ? `${id}-hint` : undefined;
   const isPassword = props.type === "password";
   const shared = {
     id,
@@ -75,7 +51,8 @@ export function Field(props: {
     autoComplete: props.autoComplete,
     placeholder: props.placeholder,
     defaultValue: props.defaultValue,
-    "aria-describedby": props.hint ? `${id}-hint` : undefined,
+    "aria-invalid": fieldError.invalid || undefined,
+    "aria-describedby": mergeDescribedBy(hintId, fieldError.errorId),
   };
 
   return (
@@ -97,7 +74,7 @@ export function Field(props: {
       )}
       {props.hint && (
         <small
-          id={`${id}-hint`}
+          id={hintId}
           className="text-xs font-normal text-muted-foreground"
         >
           {props.hint}
@@ -115,12 +92,19 @@ export function IdentityForm(props: {
   reverifyHref?: string;
 }) {
   const { common } = useMessages();
+  const errorId = useId();
   const [state, submit, pending] = useActionState(props.action, {});
   return (
     <form className="grid gap-4" action={submit}>
-      {props.children}
+      <FormErrorProvider error={state.error} errorId={errorId}>
+        {props.children}
+      </FormErrorProvider>
       {state.error && (
-        <FormErrorAlert error={state.error} reverifyHref={props.reverifyHref} />
+        <FormErrorAlert
+          id={errorId}
+          error={state.error}
+          reverifyHref={props.reverifyHref}
+        />
       )}
       {state.password && <TemporaryPasswordNotice password={state.password} />}
       <Button
@@ -129,7 +113,12 @@ export function IdentityForm(props: {
         disabled={pending}
         className="w-full"
       >
-        {pending && <Loader2Icon className="size-4 animate-spin" aria-hidden />}
+        {pending && (
+          <Loader2Icon
+            className="size-4 animate-spin motion-reduce:animate-none"
+            aria-hidden
+          />
+        )}
         {pending ? common.pending : props.label}
       </Button>
     </form>
@@ -162,8 +151,4 @@ export function LoginFields(props: { defaultUsername?: string }) {
       />
     </>
   );
-}
-
-export function CodeField() {
-  return <OtpField />;
 }

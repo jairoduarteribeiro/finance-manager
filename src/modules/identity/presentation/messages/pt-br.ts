@@ -36,6 +36,7 @@ export const ptBR = {
     hidePassword: "Ocultar senha",
     copy: "Copiar",
     copied: "Copiado!",
+    copyFailed: "Não foi possível copiar.",
     cancel: "Cancelar",
     dismiss: "Fechar aviso",
     greeting: (name: string) => `Olá, ${name}.`,
@@ -69,6 +70,13 @@ export const ptBR = {
     changedSuccess: "Sua senha foi atualizada com sucesso.",
     requirementsTitle: "Requisitos obrigatórios",
     optionalTipsTitle: "Dicas opcionais de variedade",
+    checklist: {
+      met: "Atendido:",
+      pending: "Pendente:",
+      unmet: "Não atendido:",
+      optionalMet: "Dica atendida:",
+      optional: "Dica opcional:",
+    },
     minLength: (current: number, min: number) =>
       `Pelo menos ${String(min)} caracteres (${String(Math.min(current, min))}/${String(min)})`,
     maxLength: (max: number) => `No máximo ${String(max)} caracteres`,
@@ -82,7 +90,6 @@ export const ptBR = {
     createUser: "Criar usuário",
     createUserDescription:
       "Uma senha temporária válida por 24 horas será gerada ao criar a conta.",
-    usernameHint: "De 8 a 20 letras minúsculas, de a a z.",
     usernameLengthRule: (current: number, min: number, max: number) =>
       `Entre ${String(min)} e ${String(max)} caracteres (${String(current)})`,
     usernameLettersRule: "Apenas letras de a a z (sem números ou acentos)",
@@ -110,14 +117,6 @@ export const ptBR = {
     verify: "Confirmar segundo fator",
     changePassword: "Trocar minha senha",
     dashboard: "Ir ao painel",
-    recoveryCodesTitle: "Códigos de recuperação",
-    recoveryCodesDescription:
-      "Gere novos códigos offline caso tenha perdido ou usado os anteriores. Os códigos antigos serão invalidados.",
-    regenerateRecoveryCodes: "Gerar novos códigos",
-    regenerateConfirmTitle: "Gerar novos códigos de recuperação?",
-    regenerateConfirmDescription:
-      "Todos os códigos de recuperação gerados anteriormente serão invalidados imediatamente. Guarde os novos códigos offline.",
-    regenerateConfirmButton: "Sim, gerar novos códigos",
   },
   financialWorkspace: {
     title: "Área financeira",

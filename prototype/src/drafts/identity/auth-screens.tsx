@@ -7,15 +7,15 @@ import {
 } from "lucide-react";
 
 import {
-  CodeField,
   Field,
   IdentityForm,
   LoginFields,
-  Panel,
   type FormState,
 } from "../../../../src/modules/identity/presentation/components";
 import { PasswordChangeFields } from "../../../../src/modules/identity/presentation/interactive-fields";
 import { getMessages } from "../../../../src/modules/identity/presentation/messages";
+import { OtpField } from "../../../../src/modules/identity/presentation/otp-field";
+import { Panel } from "../../../../src/modules/identity/presentation/panel";
 import { RecoveryCodesNotice } from "../../../../src/modules/identity/presentation/recovery-codes";
 import {
   MfaConfirmForm,
@@ -152,7 +152,7 @@ export function VerifyMfa() {
   return (
     <Panel title={mfa.title} description={mfa.description}>
       <IdentityForm action={demo} label={mfa.submit}>
-        <CodeField />
+        <OtpField />
       </IdentityForm>
       <Separator />
       <div className="grid gap-2">

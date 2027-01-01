@@ -27,6 +27,7 @@ export function DismissibleSuccessAlert(props: { message: string }) {
         aria-label={common.dismiss}
         onClick={() => {
           setDismissed(true);
+          document.getElementById("content")?.focus();
         }}
       >
         <XIcon className="size-4" aria-hidden />

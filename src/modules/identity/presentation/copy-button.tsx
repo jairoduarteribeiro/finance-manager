@@ -1,12 +1,45 @@
 "use client";
 
-import { CheckIcon, CopyIcon, DownloadIcon } from "lucide-react";
+import {
+  AlertCircleIcon,
+  CheckIcon,
+  CopyIcon,
+  DownloadIcon,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/shared/presentation/ui/button";
 import { useMessages } from "./locale";
 
-const COPIED_FEEDBACK_MS = 2_000;
+const FEEDBACK_MS = 2_000;
+
+type CopyStatus = "idle" | "copied" | "error";
+
+function copyFeedback(
+  status: CopyStatus,
+  common: { copy: string; copied: string; copyFailed: string },
+  label?: string,
+) {
+  if (status === "copied") {
+    return {
+      Icon: CheckIcon,
+      text: common.copied,
+      announcement: common.copied,
+    };
+  }
+  if (status === "error") {
+    return {
+      Icon: AlertCircleIcon,
+      text: common.copyFailed,
+      announcement: common.copyFailed,
+    };
+  }
+  return {
+    Icon: CopyIcon,
+    text: label ?? common.copy,
+    announcement: "",
+  };
+}
 
 export function CopyButton(props: {
   value: string;
@@ -14,43 +47,50 @@ export function CopyButton(props: {
   size?: "default" | "sm";
 }) {
   const { common } = useMessages();
-  const [copied, setCopied] = useState(false);
+  const [status, setStatus] = useState<CopyStatus>("idle");
 
   useEffect(() => {
-    if (!copied) return;
+    if (status === "idle") return;
     const timer = window.setTimeout(() => {
-      setCopied(false);
-    }, COPIED_FEEDBACK_MS);
+      setStatus("idle");
+    }, FEEDBACK_MS);
     return () => {
       window.clearTimeout(timer);
     };
-  }, [copied]);
+  }, [status]);
 
   async function handleCopy() {
     try {
       await navigator.clipboard.writeText(props.value);
-      setCopied(true);
+      setStatus("copied");
     } catch {
-      setCopied(false);
+      setStatus("error");
     }
   }
 
+  const { Icon, text, announcement } = copyFeedback(
+    status,
+    common,
+    props.label,
+  );
+
   return (
-    <Button
-      type="button"
-      variant="outline"
-      size={props.size ?? "sm"}
-      onClick={() => {
-        void handleCopy();
-      }}
-    >
-      {copied ? (
-        <CheckIcon className="size-3.5" aria-hidden />
-      ) : (
-        <CopyIcon className="size-3.5" aria-hidden />
-      )}
-      {copied ? common.copied : (props.label ?? common.copy)}
-    </Button>
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        size={props.size ?? "sm"}
+        onClick={() => {
+          void handleCopy();
+        }}
+      >
+        <Icon className="size-3.5" aria-hidden />
+        {text}
+      </Button>
+      <span aria-live="polite" aria-atomic="true" className="sr-only">
+        {announcement}
+      </span>
+    </>
   );
 }
 

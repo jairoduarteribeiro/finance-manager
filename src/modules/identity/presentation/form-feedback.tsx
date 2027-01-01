@@ -14,12 +14,13 @@ import { useMessages } from "./locale";
 import type { FormErrorCode } from "./messages";
 
 export function FormErrorAlert(props: {
+  id?: string;
   error: FormErrorCode;
   reverifyHref?: string;
 }) {
   const { mfa, errors } = useMessages();
   return (
-    <Alert variant="destructive" role="alert">
+    <Alert id={props.id} variant="destructive" role="alert">
       <AlertCircleIcon aria-hidden />
       <AlertDescription className="mt-0">
         <span>{errors[props.error]}</span>
