@@ -2,7 +2,7 @@ import type { CanvasProps } from "@protohq/cli";
 import { WalletIcon } from "lucide-react";
 
 import { ThemePicker } from "../src/modules/identity/presentation/theme";
-import "../src/app/globals.css";
+import "./proto.css";
 
 export function Canvas({ children }: CanvasProps) {
   return (

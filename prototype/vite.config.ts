@@ -10,6 +10,9 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("../src", import.meta.url)),
+      "next/link": fileURLToPath(
+        new URL("./stubs/next-link.tsx", import.meta.url),
+      ),
     },
   },
 });
