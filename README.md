@@ -160,8 +160,9 @@ promotes that deployment. Keep migrations compatible with the code currently
 serving traffic. An application rollback keeps the applied schema.
 
 - In the GitHub `production` environment, set `DATABASE_URL_UNPOOLED` and
-  `VERCEL_TOKEN` as secrets and set `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID`
-  as variables.
+  `VERCEL_TOKEN` as secrets and set `VERCEL_ORG_ID` (the Vercel Team ID,
+  `team_...`, not a personal User ID) and `VERCEL_PROJECT_ID` (`prj_...`) as
+  variables.
 - In Vercel, use the Container preset and configure routing for port 3000.
   Set `DATABASE_URL` to the pooled Neon URL with a runtime role that has only
   the required table privileges. Set `BETTER_AUTH_URL` to the canonical
