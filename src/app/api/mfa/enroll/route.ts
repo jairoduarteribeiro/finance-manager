@@ -4,28 +4,34 @@ import type { FormErrorCode } from "@/modules/identity/presentation/messages";
 const OK = 200;
 const BAD_REQUEST = 400;
 const FORBIDDEN = 403;
-const MFA_CODE_BYTES = 6;
+const MFA_CODE_MAX_BYTES = 16;
 
 async function readCode(request: Request): Promise<string | null> {
   if (!request.body) return null;
   const reader = request.body.getReader();
-  const buffer = new Uint8Array(MFA_CODE_BYTES);
-  let offset = 0;
+  const chunks: Uint8Array[] = [];
+  let total = 0;
   try {
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
-      if (offset + value.byteLength > MFA_CODE_BYTES) {
+      total += value.byteLength;
+      if (total > MFA_CODE_MAX_BYTES) {
         await reader.cancel();
         return null;
       }
-      buffer.set(value, offset);
-      offset += value.byteLength;
+      chunks.push(value);
     }
   } finally {
     reader.releaseLock();
   }
-  return offset === MFA_CODE_BYTES ? new TextDecoder().decode(buffer) : null;
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(merged).replace(/[\s-]+/g, "");
 }
 
 export async function POST(request: Request) {

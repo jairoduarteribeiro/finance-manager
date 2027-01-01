@@ -1,25 +1,30 @@
 import { IdentityError } from "./error";
 import {
-  accountDetails,
   DAY,
   normalizePassword,
+  validateAccountDetails,
   validPassword,
+  type AccountDetails,
 } from "../domain/policy";
-import { freshAdministrator, type SessionAccess } from "./access";
+import { freshAdministrator, freshFactor, type SessionAccess } from "./access";
 
-type Details = NonNullable<ReturnType<typeof accountDetails>>;
 type Temporary = { hash: string; expiresAt: Date };
 
 export type AccountWriter = {
   create(
-    details: Details,
+    details: AccountDetails,
     secret: Temporary,
     actor: SessionAccess,
   ): Promise<void>;
   reset(userId: string, secret: Temporary, actor: SessionAccess): Promise<void>;
+  resetMfa(
+    userId: string,
+    secret: Temporary,
+    actor: SessionAccess,
+  ): Promise<void>;
   change(input: {
     actor: SessionAccess;
-    current: string;
+    current: string | null;
     replacement: string;
   }): Promise<boolean>;
 };
@@ -37,13 +42,13 @@ export class ProvisionAccounts {
 
   async create(
     actor: SessionAccess,
-    input: Parameters<typeof accountDetails>[0],
+    input: Parameters<typeof validateAccountDetails>[0],
   ) {
-    const details = accountDetails(input);
-    if (!details) throw new IdentityError("invalidAccountDetails");
+    const result = validateAccountDetails(input);
+    if (!result.ok) throw new IdentityError(result.error);
     this.authorize(actor);
     const { password, secret } = await this.temporary();
-    await this.ports.writer.create(details, secret, actor);
+    await this.ports.writer.create(result.value, secret, actor);
     return password;
   }
 
@@ -54,17 +59,27 @@ export class ProvisionAccounts {
     return password;
   }
 
-  async change(actor: SessionAccess, current: string, replacement: string) {
+  async resetMfa(actor: SessionAccess, userId: string) {
+    this.authorize(actor);
+    const { password, secret } = await this.temporary();
+    await this.ports.writer.resetMfa(userId, secret, actor);
+    return password;
+  }
+
+  async change(
+    actor: SessionAccess,
+    current: string | null,
+    replacement: string,
+  ) {
     if (this.needsFreshFactor(actor)) {
       throw new IdentityError("secondFactorRequired");
     }
     const password = normalizePassword(replacement);
-    const previous = normalizePassword(current);
-    if (!validPassword(previous))
-      throw new IdentityError("invalidCurrentPassword");
+    const previous = this.resolveCurrent(actor, current);
     if (!validPassword(password))
       throw new IdentityError("invalidPasswordLength");
-    if (previous === password) throw new IdentityError("passwordUnchanged");
+    if (previous !== null && previous === password)
+      throw new IdentityError("passwordUnchanged");
     if (await this.ports.compromised(password)) {
       throw new IdentityError("compromisedPassword");
     }
@@ -76,11 +91,17 @@ export class ProvisionAccounts {
     if (!changed) throw new IdentityError("passwordChangeFailed");
   }
 
+  private resolveCurrent(actor: SessionAccess, current: string | null) {
+    if (actor.temporaryPasswordUntil) return null;
+    const previous = normalizePassword(current ?? "");
+    if (!validPassword(previous))
+      throw new IdentityError("invalidCurrentPassword");
+    return previous;
+  }
+
   private needsFreshFactor(actor: SessionAccess) {
     return (
-      actor.accessProfile === "admin" &&
-      !actor.temporaryPasswordUntil &&
-      !freshAdministrator(actor, this.ports.now())
+      !actor.temporaryPasswordUntil && !freshFactor(actor, this.ports.now())
     );
   }
 

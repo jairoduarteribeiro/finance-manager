@@ -32,8 +32,9 @@ _Avoid_ role, access role.
 
 **Administrator**
 
-The **Access Profile** that can create **User** accounts and reset their
-passwords. The **Financial Workspace** is reserved for the **User** profile.
+The **Access Profile** that can create **User** accounts and perform a
+**Password Reset** or **Second Factor Reset** on them. The
+**Financial Workspace** is reserved for the **User** profile.
 
 **User**
 
@@ -41,14 +42,16 @@ The **Access Profile** with access to the shared **Financial Workspace**.
 
 **Temporary Password**
 
-A system-issued password valid for up to 24 hours after account creation or a
-**Password Reset**. The account holder must replace it before entering the area
-for their **Access Profile**.
+A system-issued password valid for up to 24 hours after account creation, a
+**Password Reset**, a **Second Factor Reset**, or **Administrative Recovery**.
+The account holder must replace it before entering the area for their
+**Access Profile**.
 
 **Password Reset**
 
-An **Administrator** operation that replaces a **User** account's password with a
-**Temporary Password** and ends its previous sessions.
+An **Administrator** operation that replaces a **User** account's password with
+a **Temporary Password** and ends its previous sessions while preserving its
+**Second Factor**.
 
 **Password Change**
 
@@ -58,13 +61,18 @@ sign-in.
 
 **Second Factor**
 
-An additional verification required for **Administrator** accounts. It will be
-required for **User** accounts before they can access real financial data.
+An additional verification required for **Administrator** and **User** accounts.
 
 **Recovery Code**
 
-A single-use code an **Administrator** can use to regain access to their
+A single-use code an account holder can use to regain access to their
 **Account** after losing access to their **Second Factor**.
+
+**Second Factor Reset**
+
+An **Administrator** operation that removes a **User** account's
+**Second Factor** and **Recovery Codes**, replaces its password with a
+**Temporary Password**, and ends its previous sessions.
 
 **Administrative Recovery**
 

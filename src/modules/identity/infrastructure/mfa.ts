@@ -70,7 +70,6 @@ export async function completeMfa(input: {
       where: { id: access.userId },
     });
     if (
-      user.accessProfile !== "admin" ||
       !user.twoFactorEnabled ||
       user.credentialVersion !== access.credentialVersion
     )
@@ -97,12 +96,7 @@ export async function recoverFactor(input: {
   const user = await database().user.findUnique({
     where: { username: input.username },
   });
-  if (
-    !user ||
-    user.accessProfile !== "admin" ||
-    !user.twoFactorEnabled ||
-    user.temporaryPasswordUntil
-  )
+  if (!user || !user.twoFactorEnabled || user.temporaryPasswordUntil)
     return null;
   if (!(await passwordMatches(user.id, input.password))) return null;
   return database().$transaction(async (store) => {
@@ -137,12 +131,7 @@ export async function recoverFactor(input: {
 export async function enrollmentAllowed(actor: SessionAccess) {
   return database().$transaction(async (store) => {
     const access = await lockedAccess(store, actor);
-    if (
-      !access ||
-      access.accessProfile !== "admin" ||
-      access.temporaryPasswordUntil
-    )
-      return false;
+    if (!access || access.temporaryPasswordUntil) return false;
     if (!access.twoFactorEnabled) return true;
     if (!access.mfaRecoveryUntil || access.mfaRecoveryUntil <= new Date())
       return false;

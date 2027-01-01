@@ -8,9 +8,10 @@ infrastructure.
 - Enforce authorization on the server for every protected route and Server
   Action. Check permissions for the requested resource and operation. Preserve
   the separation between administration and the shared financial workspace.
-- Require a password change after provisioning or an administrative reset.
-  Enforce administrator MFA and require recent verification for sensitive
-  actions such as provisioning accounts and resetting passwords.
+- Require a password change after provisioning, a password reset, or a second
+  factor reset. Enforce MFA for all accounts and require recent verification
+  for sensitive actions such as provisioning accounts, resetting passwords or
+  second factors, voluntary password changes, and regenerating recovery codes.
 - Check session expiry and revocation against the database. Verify that
   credential changes and recovery revoke affected sessions and invalidate
   pending challenges as part of the credential update.

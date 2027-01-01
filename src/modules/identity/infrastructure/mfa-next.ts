@@ -1,7 +1,12 @@
 import { cookies, headers } from "next/headers";
 import { toDataURL } from "qrcode";
 
-import { normalizePassword, validPassword } from "../domain/policy";
+import {
+  normalizePassword,
+  normalizeTotpCode,
+  validPassword,
+  validTotpCode,
+} from "../domain/policy";
 import { IdentityError } from "../application/error";
 import { auth, withCredentialVersion } from "./auth";
 import {
@@ -56,11 +61,7 @@ async function actorAllowed(
   enrollment: boolean,
 ) {
   if (enrollment) return enrollmentAllowed(actor);
-  return (
-    actor.accessProfile === "admin" &&
-    actor.twoFactorEnabled &&
-    !actor.mfaRecoveryUntil
-  );
+  return actor.twoFactorEnabled && !actor.mfaRecoveryUntil;
 }
 
 async function proofFor(request: Headers, enrollment: boolean) {
@@ -76,9 +77,9 @@ async function proofFor(request: Headers, enrollment: boolean) {
   return proof;
 }
 
-export async function verifyMfa(code: string, enrollment: boolean) {
-  if (!/^\d{6}$/.test(code))
-    throw new IdentityError("mfaCodeMustHaveSixDigits");
+export async function verifyMfa(rawCode: string, enrollment: boolean) {
+  const code = normalizeTotpCode(rawCode);
+  if (!validTotpCode(code)) throw new IdentityError("mfaCodeMustHaveSixDigits");
   const request = await headers();
   const proof = await proofFor(request, enrollment);
   const locked = await withMfaLock(proof.userId, async () => {

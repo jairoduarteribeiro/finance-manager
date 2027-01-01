@@ -1,7 +1,15 @@
 "use client";
 
+import { MonitorIcon, MoonIcon, SunIcon } from "lucide-react";
 import { useSyncExternalStore } from "react";
 
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/shared/presentation/ui/select";
 import { useMessages } from "./locale";
 
 const choices = ["system", "light", "dark"] as const;
@@ -43,20 +51,41 @@ export function ThemePicker() {
     getServerSnapshot,
   );
   return (
-    <label className="theme">
-      <span>{shell.themeLabel}</span>
-      <select
+    <div className="flex items-center gap-2 text-sm">
+      <span className="sr-only sm:not-sr-only sm:text-muted-foreground">
+        {shell.themeLabel}
+      </span>
+      <Select
         value={selected}
-        onChange={(event) => {
-          const theme =
-            choices.find((item) => item === event.target.value) ?? "system";
+        onValueChange={(value) => {
+          const theme = choices.find((item) => item === value) ?? "system";
           applyTheme(theme);
         }}
       >
-        <option value="system">{shell.system}</option>
-        <option value="light">{shell.light}</option>
-        <option value="dark">{shell.dark}</option>
-      </select>
-    </label>
+        <SelectTrigger aria-label={shell.themeLabel}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent align="end">
+          <SelectItem value="system">
+            <span className="flex items-center gap-2">
+              <MonitorIcon className="size-3.5" aria-hidden />
+              {shell.system}
+            </span>
+          </SelectItem>
+          <SelectItem value="light">
+            <span className="flex items-center gap-2">
+              <SunIcon className="size-3.5" aria-hidden />
+              {shell.light}
+            </span>
+          </SelectItem>
+          <SelectItem value="dark">
+            <span className="flex items-center gap-2">
+              <MoonIcon className="size-3.5" aria-hidden />
+              {shell.dark}
+            </span>
+          </SelectItem>
+        </SelectContent>
+      </Select>
+    </div>
   );
 }

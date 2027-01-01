@@ -6,7 +6,17 @@ const ALLOWED_LAYERS = {
   presentation: ["application", "presentation"],
 };
 
-const UI_PACKAGES = ["react", "react-dom", "next"];
+const UI_PACKAGES = [
+  "react",
+  "react-dom",
+  "next",
+  "radix-ui",
+  "lucide-react",
+  "clsx",
+  "tailwind-merge",
+  "class-variance-authority",
+  "input-otp",
+];
 
 const element = (type, module) => ({
   element: module ? { type, captured: { module } } : { type },

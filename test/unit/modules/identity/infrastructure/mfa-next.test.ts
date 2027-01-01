@@ -178,13 +178,28 @@ describe("Next MFA verification", () => {
 
   it("returns recovery codes when initial enrollment is verified", async () => {
     mocks.complete.mockResolvedValueOnce(["synthetic-recovery-code"]);
-    await expect(verifyMfa(code, true)).resolves.toEqual([
+    await expect(verifyMfa("123 456", true)).resolves.toEqual([
       "synthetic-recovery-code",
     ]);
+    expect(mocks.verify).toHaveBeenCalledWith({
+      headers: mocks.request,
+      body: { code: "123456", trustDevice: false },
+    });
     expect(mocks.complete).toHaveBeenCalledWith({
       access: actor,
       token: "test-token",
       enrollment: true,
+    });
+  });
+
+  it("allows an enrolled user to verify their second factor", async () => {
+    const member: SessionAccess = { ...actor, accessProfile: "user" };
+    mocks.getAccess.mockResolvedValueOnce(member).mockResolvedValueOnce(member);
+    await expect(verifyMfa(code, false)).resolves.toEqual([]);
+    expect(mocks.complete).toHaveBeenCalledWith({
+      access: member,
+      token: "test-token",
+      enrollment: false,
     });
   });
 
@@ -196,7 +211,11 @@ describe("Next MFA verification", () => {
     await expect(verifyMfa(code, true)).rejects.toThrow("mfaSetupUnavailable");
     mocks.getAccess.mockResolvedValueOnce(null);
     await expect(verifyMfa(code, false)).rejects.toThrow("mfaSignInRequired");
-    mocks.getAccess.mockResolvedValueOnce({ ...actor, accessProfile: "user" });
+    mocks.getAccess.mockResolvedValueOnce({
+      ...actor,
+      accessProfile: "user",
+      twoFactorEnabled: false,
+    });
     await expect(verifyMfa(code, false)).rejects.toThrow("mfaSetupUnavailable");
     mocks.getAccess.mockResolvedValueOnce({
       ...actor,

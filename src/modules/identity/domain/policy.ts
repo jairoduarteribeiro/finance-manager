@@ -1,30 +1,68 @@
-const MIN_PASSWORD = 15;
-const MAX_PASSWORD = 128;
+export const MIN_PASSWORD = 15;
+export const MAX_PASSWORD = 128;
+export const MIN_USERNAME = 8;
+export const MAX_USERNAME = 20;
 const MAX_EMAIL = 254;
 const MAX_NAME = 100;
 const USERNAME = /^[a-z]{8,20}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const TOTP = /^\d{6}$/;
+
+export type AccountFieldError =
+  "invalidName" | "invalidUsername" | "invalidEmail";
+
+export type AccountDetails = {
+  username: string;
+  name: string;
+  email: string;
+};
+
+export function validateAccountDetails(input: {
+  username: string;
+  name: string;
+  email: string;
+}):
+  | { ok: true; value: AccountDetails }
+  | { ok: false; error: AccountFieldError } {
+  const name = input.name.trim();
+  const username = input.username.trim().toLowerCase();
+  const email = input.email.trim().toLowerCase();
+  if (!name || name.length > MAX_NAME)
+    return { ok: false, error: "invalidName" };
+  if (!USERNAME.test(username)) return { ok: false, error: "invalidUsername" };
+  if (email.length > MAX_EMAIL || !EMAIL.test(email))
+    return { ok: false, error: "invalidEmail" };
+  return { ok: true, value: { username, name, email } };
+}
 
 export function accountDetails(input: {
   username: string;
   name: string;
   email: string;
 }) {
-  const name = input.name.trim();
-  const email = input.email.trim().toLowerCase();
-  if (!USERNAME.test(input.username)) return null;
-  if (!name || name.length > MAX_NAME) return null;
-  if (email.length > MAX_EMAIL || !EMAIL.test(email)) return null;
-  return { username: input.username, name, email };
+  const result = validateAccountDetails(input);
+  return result.ok ? result.value : null;
 }
 
 export function normalizePassword(password: string) {
   return password.normalize("NFC");
 }
 
+export function passwordLength(password: string) {
+  return Array.from(password).length;
+}
+
 export function validPassword(password: string) {
-  const length = Array.from(password).length;
+  const length = passwordLength(password);
   return length >= MIN_PASSWORD && length <= MAX_PASSWORD;
+}
+
+export function normalizeTotpCode(code: string) {
+  return code.replace(/[\s-]+/g, "");
+}
+
+export function validTotpCode(code: string) {
+  return TOTP.test(code);
 }
 
 const SECONDS_PER_MINUTE = 60;
