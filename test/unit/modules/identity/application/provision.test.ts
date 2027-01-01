@@ -64,7 +64,13 @@ describe("temporary password issuance", () => {
   it("rejects invalid details and unauthorized issuance before writing", async () => {
     await expect(
       provision.create(actor, { ...details, username: "x" }),
-    ).rejects.toThrow("invalidAccountDetails");
+    ).rejects.toThrow("invalidUsername");
+    await expect(
+      provision.create(actor, { ...details, name: "  " }),
+    ).rejects.toThrow("invalidName");
+    await expect(
+      provision.create(actor, { ...details, email: "bad" }),
+    ).rejects.toThrow("invalidEmail");
     await expect(
       provision.create({ ...actor, mfaVerifiedAt: null }, details),
     ).rejects.toThrow("secondFactorRequired");
@@ -116,6 +122,21 @@ describe("password change", () => {
       provision.change(actor, previous, replacement),
     ).rejects.toThrow("Service unavailable");
     expect(writer.change).not.toHaveBeenCalled();
+  });
+
+  it("skips current password validation during mandatory temporary password change", async () => {
+    const tempActor = {
+      ...actor,
+      temporaryPasswordUntil: new Date(now.getTime() + DAY),
+    };
+    await expect(
+      provision.change(tempActor, null, replacement),
+    ).resolves.toBeUndefined();
+    expect(writer.change).toHaveBeenCalledWith({
+      actor: tempActor,
+      current: null,
+      replacement,
+    });
   });
 
   it("passes normalized credentials to the store and reports a stale session or incorrect credential", async () => {

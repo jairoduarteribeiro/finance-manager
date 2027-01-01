@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+
 import {
   access,
   hasVerifiedTwoFactor,
@@ -8,6 +9,7 @@ import {
 import { Panel } from "@/modules/identity/presentation/components";
 import { getMessages } from "@/modules/identity/presentation/messages";
 import { SetupMfa } from "@/modules/identity/presentation/setup-mfa";
+import { Separator } from "@/shared/presentation/ui/separator";
 import { enrollAction } from "../actions";
 import { IdentityBoundary, LogoutButton } from "../identity-ui";
 
@@ -40,11 +42,15 @@ async function Enrollment() {
         finishUrl="/api/mfa/enroll"
         recoveryCodesUrl="/api/mfa/recovery-codes"
         accountLink={
-          <Link href={identityPaths.admin} className="text-link">
+          <Link
+            href={identityPaths.admin}
+            className="text-accent-foreground underline underline-offset-4"
+          >
             {admin.dashboard}
           </Link>
         }
       />
+      <Separator />
       <LogoutButton />
     </Panel>
   );

@@ -178,9 +178,13 @@ describe("Next MFA verification", () => {
 
   it("returns recovery codes when initial enrollment is verified", async () => {
     mocks.complete.mockResolvedValueOnce(["synthetic-recovery-code"]);
-    await expect(verifyMfa(code, true)).resolves.toEqual([
+    await expect(verifyMfa("123 456", true)).resolves.toEqual([
       "synthetic-recovery-code",
     ]);
+    expect(mocks.verify).toHaveBeenCalledWith({
+      headers: mocks.request,
+      body: { code: "123456", trustDevice: false },
+    });
     expect(mocks.complete).toHaveBeenCalledWith({
       access: actor,
       token: "test-token",

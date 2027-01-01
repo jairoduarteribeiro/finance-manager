@@ -30,6 +30,8 @@ export {
   identityPaths,
   freshAdministrator,
   passwordChangeRedirect,
+  safeMfaNextPath,
+  verifyMfaPath,
 } from "./application/access";
 export { hasVerifiedTwoFactor } from "./infrastructure/mfa";
 export {
@@ -121,14 +123,22 @@ export async function recover(
   await clearAttempts("recovery", name);
 }
 
-export async function changePassword(current: string, replacement: string) {
+export async function changePassword(
+  current: string | null,
+  replacement: string,
+) {
   const actor = await requireAccess();
   if (!(await attempt("change", actor.userId, await headers())))
     throw new IdentityError("tryAgainLater");
-  await provision.change(actor, current, replacement);
+  const isMandatory = actor.temporaryPasswordUntil !== null;
+  await provision.change(actor, isMandatory ? null : current, replacement);
   await clearAttempts("change", actor.userId);
-  if (actor.accessProfile === "user") return identityPaths.financialWorkspace;
-  return destination({ ...actor, temporaryPasswordUntil: null }, new Date());
+  const target =
+    actor.accessProfile === "user"
+      ? identityPaths.financialWorkspace
+      : destination({ ...actor, temporaryPasswordUntil: null }, new Date());
+  if (isMandatory) return target;
+  return `${target}?status=password-changed`;
 }
 
 export async function createAccount(input: {

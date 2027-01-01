@@ -280,7 +280,20 @@ describe("account and session persistence", () => {
     await expect(
       accountWriter.change({ ...input, current: "incorrect password" }),
     ).resolves.toBe(false);
-    await expect(accountWriter.change(input)).resolves.toBe(true);
+    await expect(
+      accountWriter.change({
+        actor: initiator.access,
+        current: null,
+        replacement: password,
+      }),
+    ).rejects.toThrow("passwordUnchanged");
+    await expect(
+      accountWriter.change({
+        actor: initiator.access,
+        current: null,
+        replacement,
+      }),
+    ).resolves.toBe(true);
     await expect(
       verifyPassword(await storedCredential(user.id), replacement),
     ).resolves.toBe(true);

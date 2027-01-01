@@ -92,16 +92,16 @@ export const accountWriter: AccountWriter = {
   },
   async change(input) {
     const existing = await credential(database(), input.actor.userId);
-    if (
-      !existing?.password ||
-      !(await verifyPassword(existing.password, input.current))
-    )
-      return false;
+    if (!existing?.password) return false;
+    const status = await checkReplacementCredential(existing.password, input);
+    if (status === "mismatch") return false;
+    if (status === "unchanged") throw new IdentityError("passwordUnchanged");
     const digest = await hashPassword(input.replacement);
     return database().$transaction(async (store) =>
       changeCredential(store, input.actor, {
         previous: existing.password,
         digest,
+        mandatoryTemporary: input.current === null,
       }),
     );
   },
@@ -162,24 +162,45 @@ async function updatePasswordRecords(
   });
 }
 
+async function checkReplacementCredential(
+  storedHash: string,
+  input: Parameters<AccountWriter["change"]>[0],
+): Promise<"ok" | "mismatch" | "unchanged"> {
+  if (input.current === null) {
+    return (await verifyPassword(storedHash, input.replacement))
+      ? "unchanged"
+      : "ok";
+  }
+  return (await verifyPassword(storedHash, input.current)) ? "ok" : "mismatch";
+}
+
 async function changeCredential(
   store: Transaction,
   actor: Parameters<AccountWriter["reset"]>[2],
-  update: { previous: string | null; digest: string },
+  update: {
+    previous: string | null;
+    digest: string;
+    mandatoryTemporary: boolean;
+  },
 ) {
   const access = await lockedAccess(store, actor);
   const now = new Date();
   if (!access) return false;
   if (requiresFreshFactor(access, now))
     throw new IdentityError("secondFactorRequired");
-  if (!canChange(access, now)) return false;
+  if (!canChange(access, now, update.mandatoryTemporary)) return false;
   if ((await credential(store, actor.userId))?.password !== update.previous)
     return false;
   await updatePasswordRecords(store, actor, update.digest);
   return true;
 }
 
-function canChange(access: Parameters<AccountWriter["reset"]>[2], now: Date) {
+function canChange(
+  access: Parameters<AccountWriter["reset"]>[2],
+  now: Date,
+  mandatoryTemporary: boolean,
+) {
+  if (mandatoryTemporary && !access.temporaryPasswordUntil) return false;
   if (access.temporaryPasswordUntil) {
     return (
       access.temporaryPasswordUntil > now &&

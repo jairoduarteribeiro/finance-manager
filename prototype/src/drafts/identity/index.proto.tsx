@@ -1,17 +1,18 @@
-import { SetupMfa } from "../../../../src/modules/identity/presentation/setup-mfa";
 import { definePrototype, type PrototypeProps } from "@protohq/cli";
+
 import {
   CodeField,
-  Field,
   IdentityForm,
   LoginFields,
   Panel,
   type FormState,
 } from "../../../../src/modules/identity/presentation/components";
-
+import { CreateAccountForm } from "../../../../src/modules/identity/presentation/create-account-form";
+import { PasswordChangeFields } from "../../../../src/modules/identity/presentation/interactive-fields";
 import { getMessages } from "../../../../src/modules/identity/presentation/messages";
+import { SetupMfa } from "../../../../src/modules/identity/presentation/setup-mfa";
 
-const { admin, common, financialWorkspace, mfa, passwordChange, signIn } =
+const { admin, financialWorkspace, mfa, passwordChange, signIn } =
   getMessages();
 
 export const meta = definePrototype({
@@ -34,29 +35,11 @@ const demoCreate = (): Promise<FormState> =>
 function Password() {
   return (
     <Panel
-      title={passwordChange.title}
+      title={passwordChange.temporaryTitle}
       description={passwordChange.temporaryPrompt}
     >
       <IdentityForm action={demo} label={passwordChange.submit}>
-        <Field
-          label={common.temporaryPassword}
-          name="password"
-          type="password"
-          autoComplete="current-password"
-        />
-        <Field
-          label={passwordChange.replacement}
-          name="new"
-          type="password"
-          autoComplete="new-password"
-          hint={passwordChange.replacementHint}
-        />
-        <Field
-          label={passwordChange.confirmation}
-          name="confirmation"
-          type="password"
-          autoComplete="new-password"
-        />
+        <PasswordChangeFields />
       </IdentityForm>
     </Panel>
   );
@@ -64,19 +47,8 @@ function Password() {
 
 function Admin() {
   return (
-    <Panel
-      title={admin.createUser}
-      description="A senha temporária é gerada ao criar a conta."
-    >
-      <IdentityForm action={demoCreate} label={admin.createUser}>
-        <Field label={common.name} name="name" />
-        <Field
-          label={common.username}
-          name="username"
-          hint={admin.usernameHint}
-        />
-        <Field label={common.email} name="email" type="email" />
-      </IdentityForm>
+    <Panel title={admin.createUser} description={admin.createUserDescription}>
+      <CreateAccountForm action={demoCreate} />
     </Panel>
   );
 }
@@ -89,13 +61,13 @@ export default function Identity({ state }: PrototypeProps) {
       return <Admin />;
     case "enroll":
       return (
-        <Panel title={mfa.setupTitle}>
+        <Panel title={mfa.setupTitle} description={mfa.setupDescription}>
           <SetupMfa begin={demo} finish={demo} />
         </Panel>
       );
     case "verify":
       return (
-        <Panel title={mfa.title}>
+        <Panel title={mfa.title} description={mfa.description}>
           <IdentityForm action={demo} label={mfa.submit}>
             <CodeField />
           </IdentityForm>
@@ -107,7 +79,9 @@ export default function Identity({ state }: PrototypeProps) {
           title={financialWorkspace.title}
           description={financialWorkspace.greeting("Alex")}
         >
-          <span>Conta de exemplo</span>
+          <span className="text-sm text-muted-foreground">
+            Conta de exemplo
+          </span>
         </Panel>
       );
     default:

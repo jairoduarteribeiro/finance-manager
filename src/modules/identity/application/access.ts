@@ -16,6 +16,21 @@ export const identityPaths = {
   financialWorkspace: "/financial-workspace",
 } as const;
 
+export const ALLOWED_MFA_NEXT = new Set<string>([
+  identityPaths.admin,
+  identityPaths.changePassword,
+]);
+
+export function safeMfaNextPath(value: string | null | undefined) {
+  if (!value || !ALLOWED_MFA_NEXT.has(value)) return identityPaths.access;
+  return value;
+}
+
+export function verifyMfaPath(next?: string) {
+  if (!next || !ALLOWED_MFA_NEXT.has(next)) return identityPaths.verifyMfa;
+  return `${identityPaths.verifyMfa}?next=${encodeURIComponent(next)}`;
+}
+
 export type SessionAccess = {
   sessionId: string;
   userId: string;
@@ -88,7 +103,9 @@ function adminPasswordRedirect(access: SessionAccess, now: Date) {
   }
   if (!access.twoFactorEnabled || access.recoveryCodeCount === 0)
     return identityPaths.setupMfa;
-  return freshAdministrator(access, now) ? null : identityPaths.verifyMfa;
+  return freshAdministrator(access, now)
+    ? null
+    : verifyMfaPath(identityPaths.changePassword);
 }
 
 export function passwordChangeRedirect(access: SessionAccess, now: Date) {

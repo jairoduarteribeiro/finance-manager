@@ -11,6 +11,8 @@ import {
   expired,
   freshAdministrator,
   passwordChangeRedirect,
+  safeMfaNextPath,
+  verifyMfaPath,
   type SessionAccess,
 } from "@/modules/identity/application/access";
 
@@ -127,7 +129,7 @@ describe("post-login routing", () => {
         { ...admin, mfaVerifiedAt: before(ADMIN_FRESH) },
         now,
       ),
-    ).toBe("/verify-mfa");
+    ).toBe("/verify-mfa?next=%2Fchange-password");
     expect(
       passwordChangeRedirect({ ...admin, temporaryPasswordUntil: now }, now),
     ).toBe("/");
@@ -152,5 +154,17 @@ describe("post-login routing", () => {
     expect(
       passwordChangeRedirect({ ...admin, accessProfile: "user" }, now),
     ).toBeNull();
+  });
+
+  it("restricts MFA next redirects to an internal allowlist", () => {
+    expect(safeMfaNextPath("/change-password")).toBe("/change-password");
+    expect(safeMfaNextPath("/admin")).toBe("/admin");
+    expect(safeMfaNextPath("https://evil.example")).toBe("/access");
+    expect(safeMfaNextPath("//evil.example")).toBe("/access");
+    expect(safeMfaNextPath(null)).toBe("/access");
+    expect(verifyMfaPath("/change-password")).toBe(
+      "/verify-mfa?next=%2Fchange-password",
+    );
+    expect(verifyMfaPath("https://evil.example")).toBe("/verify-mfa");
   });
 });

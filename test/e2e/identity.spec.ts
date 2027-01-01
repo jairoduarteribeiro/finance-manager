@@ -32,11 +32,11 @@ async function login(page: Page, username: string, password: string) {
   await page.getByRole("button", { name: "Entrar" }).click();
 }
 
-async function change(page: Page, temporary: string, password: string) {
+async function changeTemporary(page: Page, password: string) {
   await expect(
-    page.getByRole("heading", { name: "Trocar senha" }),
+    page.getByRole("heading", { name: "Definir nova senha" }),
   ).toBeVisible();
-  await page.getByLabel("Senha temporária").fill(temporary);
+  await expect(page.getByLabel("Senha temporária")).toHaveCount(0);
   await page.getByLabel("Nova senha", { exact: true }).fill(password);
   await page.getByLabel("Confirme a nova senha").fill(password);
   await page.getByRole("button", { name: "Salvar nova senha" }).click();
@@ -96,7 +96,7 @@ test("enforces account roles, first access, MFA and reset revocation", async ({
       await expect(page).toHaveURL("/change-password");
       await page.goto("/admin");
       await expect(page).toHaveURL("/change-password");
-      await change(page, initial, ADMIN_PASSWORD);
+      await changeTemporary(page, ADMIN_PASSWORD);
       await expect(page).toHaveURL("/setup-mfa");
       await page.getByLabel("Senha atual").fill(ADMIN_PASSWORD);
       await page
@@ -127,15 +127,18 @@ test("enforces account roles, first access, MFA and reset revocation", async ({
     const member = await browser.newPage();
     await login(member, MEMBER, first);
     await expect(member).toHaveURL("/change-password");
-    await change(member, first, MEMBER_PASSWORD);
+    await changeTemporary(member, MEMBER_PASSWORD);
     await expect(member).toHaveURL("/financial-workspace");
     await member.goto("/admin");
     await expect(member).toHaveURL("/financial-workspace");
     await page.reload();
+    await expect(page.getByText("Ativo")).toBeVisible();
     await page
       .getByRole("button", { name: "Redefinir senha de Invited Person" })
       .click();
+    await page.getByRole("button", { name: "Sim, redefinir senha" }).click();
     await expect(page.locator("code.secret")).toBeVisible();
+    await expect(page.getByText("Senha temporária pendente")).toBeVisible();
     await member.reload();
     await expect(member).toHaveURL("/");
     await member.close();
@@ -158,6 +161,9 @@ test("enforces account roles, first access, MFA and reset revocation", async ({
     await expect(other).toHaveURL("/admin");
 
     await other.getByRole("button", { name: "Gerar novos códigos" }).click();
+    await other
+      .getByRole("button", { name: "Sim, gerar novos códigos" })
+      .click();
     await expect(other.getByText("Códigos de recuperação")).toBeVisible();
     const regeneratedCode = await other
       .locator(".code-list code")

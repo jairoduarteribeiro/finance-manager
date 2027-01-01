@@ -1,8 +1,18 @@
 "use client";
 
-import Link from "next/link";
-import { useActionState, type ReactNode } from "react";
+import { KeyRoundIcon, Loader2Icon } from "lucide-react";
+import { useActionState, useRef, type ReactNode } from "react";
+
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/shared/presentation/ui/alert";
+import { Button } from "@/shared/presentation/ui/button";
 import type { FormState } from "./components";
+import { ConfirmSubmitButton } from "./confirm-dialog";
+import { CopyButton, DownloadCodesButton } from "./copy-button";
+import { FormErrorAlert } from "./form-feedback";
 import { useMessages } from "./locale";
 import { isFormErrorCode, type FormErrorCode } from "./messages";
 
@@ -29,18 +39,27 @@ export function RecoveryCodesNotice(props: {
 }) {
   const { mfa } = useMessages();
   return (
-    <div className="notice" role="status">
-      <strong>{mfa.recoveryCodes}</strong>
-      <p>{mfa.recoveryCodesInstructions}</p>
-      <ul className="code-list">
-        {props.codes.map((code) => (
-          <li key={code}>
-            <code>{code}</code>
-          </li>
-        ))}
-      </ul>
-      {props.accountLink}
-    </div>
+    <Alert role="status">
+      <KeyRoundIcon aria-hidden />
+      <AlertDescription className="mt-0 w-full">
+        <AlertTitle>{mfa.recoveryCodes}</AlertTitle>
+        <p className="m-0 text-muted-foreground">
+          {mfa.recoveryCodesInstructions}
+        </p>
+        <ul className="code-list m-0 grid list-none grid-cols-1 gap-1.5 rounded-md border border-border bg-card p-3 sm:grid-cols-2">
+          {props.codes.map((code) => (
+            <li key={code}>
+              <code className="font-mono text-xs font-medium">{code}</code>
+            </li>
+          ))}
+        </ul>
+        <div className="flex flex-wrap gap-2">
+          <CopyButton value={props.codes.join("\n")} label={mfa.copyAllCodes} />
+          <DownloadCodesButton codes={props.codes} />
+        </div>
+        {props.accountLink}
+      </AlertDescription>
+    </Alert>
   );
 }
 
@@ -51,8 +70,14 @@ export function IssueRecoveryCodes(props: {
   accountLink?: ReactNode;
   reverifyHref?: string;
   secondary?: boolean;
+  confirm?: {
+    title: string;
+    description: string;
+    label: string;
+  };
 }) {
-  const { admin, errors, mfa } = useMessages();
+  const { mfa } = useMessages();
+  const formRef = useRef<HTMLFormElement>(null);
   const [state, submit, pending] = useActionState(
     async (): Promise<FormState> => {
       try {
@@ -76,27 +101,36 @@ export function IssueRecoveryCodes(props: {
   }
 
   return (
-    <form action={submit} className="identity-form">
-      {props.description && <p className="description">{props.description}</p>}
-      {state.error && (
-        <p role="alert" className="form-error">
-          {errors[state.error]}
-          {state.error === "secondFactorRequired" && props.reverifyHref && (
-            <>
-              {" "}
-              <Link className="text-link" href={props.reverifyHref}>
-                {admin.verify}
-              </Link>
-            </>
-          )}
-        </p>
+    <form ref={formRef} action={submit} className="grid gap-3">
+      {props.description && (
+        <p className="m-0 text-sm text-muted-foreground">{props.description}</p>
       )}
-      <button
-        className={props.secondary ? "button secondary" : "button"}
-        disabled={pending}
-      >
-        {pending ? mfa.generatingRecoveryCodes : props.label}
-      </button>
+      {state.error && (
+        <FormErrorAlert error={state.error} reverifyHref={props.reverifyHref} />
+      )}
+      {props.confirm ? (
+        <ConfirmSubmitButton
+          label={props.label}
+          pendingLabel={mfa.generatingRecoveryCodes}
+          pending={pending}
+          confirmTitle={props.confirm.title}
+          confirmDescription={props.confirm.description}
+          confirmLabel={props.confirm.label}
+          onConfirm={() => {
+            formRef.current?.requestSubmit();
+          }}
+        />
+      ) : (
+        <Button
+          variant={props.secondary ? "outline" : "default"}
+          disabled={pending}
+        >
+          {pending && (
+            <Loader2Icon className="size-4 animate-spin" aria-hidden />
+          )}
+          {pending ? mfa.generatingRecoveryCodes : props.label}
+        </Button>
+      )}
     </form>
   );
 }
