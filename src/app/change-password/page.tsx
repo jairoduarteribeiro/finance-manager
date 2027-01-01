@@ -63,7 +63,7 @@ function ChangePassword(props: { temporary: boolean; backHref: string }) {
       <Separator />
       <div className="flex flex-wrap items-center justify-between gap-3">
         {!props.temporary && (
-          <Button variant="ghost" asChild>
+          <Button variant="outline" asChild>
             <Link href={props.backHref}>
               <ArrowLeftIcon aria-hidden />
               {common.back}

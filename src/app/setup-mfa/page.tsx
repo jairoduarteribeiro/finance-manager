@@ -1,3 +1,4 @@
+import { ArrowRightIcon } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
@@ -10,6 +11,7 @@ import {
 import { Panel } from "@/modules/identity/presentation/components";
 import { getMessages } from "@/modules/identity/presentation/messages";
 import { SetupMfa } from "@/modules/identity/presentation/setup-mfa";
+import { Button } from "@/shared/presentation/ui/button";
 import { Separator } from "@/shared/presentation/ui/separator";
 import { enrollAction } from "../actions";
 import { IdentityBoundary, LogoutButton } from "../identity-ui";
@@ -46,12 +48,12 @@ async function Enrollment() {
         finishUrl="/api/mfa/enroll"
         recoveryCodesUrl="/api/mfa/recovery-codes"
         accountLink={
-          <Link
-            href={homePath(actor.accessProfile)}
-            className="text-accent-foreground underline underline-offset-4"
-          >
-            {accountLabel}
-          </Link>
+          <Button asChild className="w-full">
+            <Link href={homePath(actor.accessProfile)}>
+              {accountLabel}
+              <ArrowRightIcon aria-hidden />
+            </Link>
+          </Button>
         }
       />
       <Separator />

@@ -106,6 +106,11 @@ describe("identity forms", () => {
     expect(alert.textContent).toContain(
       "Confirme o segundo fator para continuar.",
     );
+    expect(
+      screen
+        .getByRole("link", { name: "Confirmar segundo fator" })
+        .getAttribute("href"),
+    ).toBe("/verify-mfa");
     expect(screen.queryByRole("status")).toBeNull();
   });
 });

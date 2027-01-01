@@ -121,7 +121,7 @@ export function AdminPanel() {
               {admin.changePassword}
             </Button>
           </nav>
-          <Button variant="ghost" size="sm" type="button">
+          <Button variant="outline" type="button">
             <LogOutIcon aria-hidden />
             {common.signOut}
           </Button>
@@ -189,7 +189,7 @@ export function WorkspacePanel() {
               {passwordChange.title}
             </Button>
           </nav>
-          <Button variant="ghost" size="sm" type="button">
+          <Button variant="outline" type="button">
             <LogOutIcon aria-hidden />
             {common.signOut}
           </Button>

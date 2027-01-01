@@ -45,27 +45,32 @@ export function RecoveryCodesNotice(props: {
 }) {
   const { mfa } = useMessages();
   return (
-    <Alert role="status">
-      <KeyRoundIcon aria-hidden />
-      <AlertDescription className="mt-0 w-full">
-        <AlertTitle>{mfa.recoveryCodes}</AlertTitle>
-        <p className="m-0 text-muted-foreground">
-          {mfa.recoveryCodesInstructions}
-        </p>
-        <ul className="code-list m-0 grid list-none grid-cols-1 gap-1.5 rounded-md border border-border bg-card p-3 sm:grid-cols-2">
-          {props.codes.map((code) => (
-            <li key={code}>
-              <code className="font-mono text-xs font-medium">{code}</code>
-            </li>
-          ))}
-        </ul>
-        <div className="flex flex-wrap gap-2">
-          <CopyButton value={props.codes.join("\n")} label={mfa.copyAllCodes} />
-          <DownloadCodesButton codes={props.codes} />
-        </div>
-        {props.accountLink}
-      </AlertDescription>
-    </Alert>
+    <div className="grid gap-4">
+      <Alert role="status">
+        <KeyRoundIcon aria-hidden />
+        <AlertDescription className="mt-0 w-full">
+          <AlertTitle>{mfa.recoveryCodes}</AlertTitle>
+          <p className="m-0 text-muted-foreground">
+            {mfa.recoveryCodesInstructions}
+          </p>
+          <ul className="code-list m-0 grid list-none grid-cols-1 gap-1.5 rounded-md border border-border bg-card p-3 sm:grid-cols-2">
+            {props.codes.map((code) => (
+              <li key={code}>
+                <code className="font-mono text-xs font-medium">{code}</code>
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-wrap gap-2">
+            <CopyButton
+              value={props.codes.join("\n")}
+              label={mfa.copyAllCodes}
+            />
+            <DownloadCodesButton codes={props.codes} />
+          </div>
+        </AlertDescription>
+      </Alert>
+      {props.accountLink}
+    </div>
   );
 }
 

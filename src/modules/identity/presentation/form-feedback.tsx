@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircleIcon } from "lucide-react";
+import { AlertCircleIcon, ShieldCheckIcon } from "lucide-react";
 import Link from "next/link";
 
 import {
@@ -8,6 +8,7 @@ import {
   AlertDescription,
   AlertTitle,
 } from "@/shared/presentation/ui/alert";
+import { Button } from "@/shared/presentation/ui/button";
 import { CopyButton } from "./copy-button";
 import { useMessages } from "./locale";
 import type { FormErrorCode } from "./messages";
@@ -16,25 +17,20 @@ export function FormErrorAlert(props: {
   error: FormErrorCode;
   reverifyHref?: string;
 }) {
-  const { admin, errors } = useMessages();
+  const { mfa, errors } = useMessages();
   return (
     <Alert variant="destructive" role="alert">
       <AlertCircleIcon aria-hidden />
       <AlertDescription className="mt-0">
-        <span>
-          {errors[props.error]}
-          {props.error === "secondFactorRequired" && props.reverifyHref && (
-            <>
-              {" "}
-              <Link
-                className="underline underline-offset-4"
-                href={props.reverifyHref}
-              >
-                {admin.verify}
-              </Link>
-            </>
-          )}
-        </span>
+        <span>{errors[props.error]}</span>
+        {props.error === "secondFactorRequired" && props.reverifyHref && (
+          <Button variant="outline" size="sm" asChild className="w-fit">
+            <Link href={props.reverifyHref}>
+              <ShieldCheckIcon aria-hidden />
+              {mfa.verify}
+            </Link>
+          </Button>
+        )}
       </AlertDescription>
     </Alert>
   );

@@ -13,6 +13,7 @@ import {
   Panel,
 } from "@/modules/identity/presentation/components";
 import { getMessages } from "@/modules/identity/presentation/messages";
+import { Button } from "@/shared/presentation/ui/button";
 import { Separator } from "@/shared/presentation/ui/separator";
 import { verifyAction } from "../actions";
 import { IdentityBoundary } from "../identity-ui";
@@ -34,25 +35,25 @@ async function VerifyMfaScreen(props: {
         <CodeField />
       </IdentityForm>
       <Separator />
-      <div className="grid gap-2 text-sm">
-        <Link
-          className="inline-flex w-fit items-center gap-1.5 text-accent-foreground underline underline-offset-4 hover:opacity-80"
-          href={identityPaths.recoverAccess}
-        >
-          <KeyRoundIcon className="size-4 shrink-0" aria-hidden />
-          {mfa.useRecoveryCode}
-        </Link>
-        <Link
-          className="inline-flex w-fit items-center gap-1.5 text-muted-foreground underline underline-offset-4 hover:text-foreground"
-          href={
-            isAuthenticated
-              ? homePath(actor.accessProfile)
-              : identityPaths.signIn
-          }
-        >
-          <ArrowLeftIcon className="size-4 shrink-0" aria-hidden />
-          {isAuthenticated ? common.back : common.backToSignIn}
-        </Link>
+      <div className="grid gap-2">
+        <Button variant="secondary" asChild className="w-full">
+          <Link href={identityPaths.recoverAccess}>
+            <KeyRoundIcon aria-hidden />
+            {mfa.useRecoveryCode}
+          </Link>
+        </Button>
+        <Button variant="outline" asChild className="w-full">
+          <Link
+            href={
+              isAuthenticated
+                ? homePath(actor.accessProfile)
+                : identityPaths.signIn
+            }
+          >
+            <ArrowLeftIcon aria-hidden />
+            {isAuthenticated ? common.back : common.backToSignIn}
+          </Link>
+        </Button>
       </div>
     </Panel>
   );

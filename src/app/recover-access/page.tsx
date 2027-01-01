@@ -9,6 +9,7 @@ import {
   Panel,
 } from "@/modules/identity/presentation/components";
 import { getMessages } from "@/modules/identity/presentation/messages";
+import { Button } from "@/shared/presentation/ui/button";
 import { Separator } from "@/shared/presentation/ui/separator";
 import { recoverAction } from "../actions";
 
@@ -32,13 +33,12 @@ export default function RecoverAccessPage() {
         />
       </IdentityForm>
       <Separator />
-      <Link
-        className="inline-flex w-fit items-center gap-1.5 text-sm text-accent-foreground underline underline-offset-4 hover:opacity-80"
-        href={identityPaths.signIn}
-      >
-        <ArrowLeftIcon className="size-4 shrink-0" aria-hidden />
-        {common.backToSignIn}
-      </Link>
+      <Button variant="outline" asChild className="w-full">
+        <Link href={identityPaths.signIn}>
+          <ArrowLeftIcon aria-hidden />
+          {common.backToSignIn}
+        </Link>
+      </Button>
     </Panel>
   );
 }

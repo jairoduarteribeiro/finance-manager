@@ -89,12 +89,13 @@ export function SetupMfa(props: {
     );
   if (props.configured)
     return (
-      <Alert variant="success" role="status">
-        <CheckCircle2Icon aria-hidden />
-        <AlertDescription className="mt-0">
-          {mfa.configured} {props.accountLink}
-        </AlertDescription>
-      </Alert>
+      <div className="grid gap-4">
+        <Alert variant="success" role="status">
+          <CheckCircle2Icon aria-hidden />
+          <AlertDescription className="mt-0">{mfa.configured}</AlertDescription>
+        </Alert>
+        {props.accountLink}
+      </div>
     );
   if (setup.qr)
     return (
