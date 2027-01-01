@@ -118,7 +118,7 @@ test("enforces account roles, first access, MFA and reset revocation", async ({
       return { setup, recoveryCode, usedCode };
     });
 
-  await test.step("provision the member and revoke an active session when resetting access", async () => {
+  await test.step("provision the member, enforce MFA setup with recovery codes, and handle password and MFA resets", async () => {
     await page.getByLabel("Nome", { exact: true }).fill("Invited Person");
     await page.getByLabel("Nome de usuário").fill(MEMBER);
     await page.getByLabel("E-mail").fill("invited@example.test");
@@ -128,19 +128,85 @@ test("enforces account roles, first access, MFA and reset revocation", async ({
     await login(member, MEMBER, first);
     await expect(member).toHaveURL("/change-password");
     await changeTemporary(member, MEMBER_PASSWORD);
+    await expect(member).toHaveURL("/setup-mfa");
+    await member.goto("/financial-workspace");
+    await expect(member).toHaveURL("/setup-mfa");
+    await member.getByLabel("Senha atual").fill(MEMBER_PASSWORD);
+    await member
+      .getByRole("button", { name: "Configurar autenticador" })
+      .click();
+    const memberSecret = await member.locator("code.secret").innerText();
+    const memberCode = totp(memberSecret);
+    await member.getByLabel("Código do autenticador").fill(memberCode);
+    await member
+      .getByRole("button", { name: "Confirmar configuração" })
+      .click();
+    await expect(member.getByText("Códigos de recuperação")).toBeVisible();
+    await expect(
+      member.getByRole("button", { name: "Copiar todos" }),
+    ).toBeVisible();
+    await expect(
+      member.getByRole("button", { name: "Baixar .txt" }),
+    ).toBeVisible();
+    await member
+      .getByRole("link", { name: "Ir para a área financeira" })
+      .click();
     await expect(member).toHaveURL("/financial-workspace");
     await member.goto("/admin");
     await expect(member).toHaveURL("/financial-workspace");
+
+    await member.getByRole("button", { name: "Gerar novos códigos" }).click();
+    await member
+      .getByRole("button", { name: "Sim, gerar novos códigos" })
+      .click();
+    await expect(member.locator(".code-list code")).toHaveCount(8);
+    await expect(
+      member.getByRole("button", { name: "Copiar todos" }),
+    ).toBeVisible();
+    await expect(
+      member.getByRole("button", { name: "Baixar .txt" }),
+    ).toBeVisible();
+
     await page.reload();
-    await expect(page.getByText("Ativo")).toBeVisible();
+    await expect(page.getByText("Ativo", { exact: true })).toBeVisible();
+    await expect(page.getByText("Segundo fator ativo")).toBeVisible();
     await page
       .getByRole("button", { name: "Redefinir senha de Invited Person" })
       .click();
     await page.getByRole("button", { name: "Sim, redefinir senha" }).click();
-    await expect(page.locator("code.secret")).toBeVisible();
+    const memberRow = page.locator("li", { hasText: "Invited Person" });
+    await expect(memberRow.locator("code.secret")).toHaveCount(1);
+    const resetTemp = await memberRow
+      .locator("code.secret")
+      .first()
+      .innerText();
     await expect(page.getByText("Senha temporária pendente")).toBeVisible();
+    await expect(page.getByText("Segundo fator ativo")).toBeVisible();
     await member.reload();
     await expect(member).toHaveURL("/");
+
+    await login(member, MEMBER, resetTemp);
+    await expect(member).toHaveURL("/verify-mfa");
+
+    await page
+      .getByRole("button", {
+        name: "Redefinir segundo fator de Invited Person",
+      })
+      .click();
+    await page
+      .getByRole("button", { name: "Sim, redefinir segundo fator" })
+      .click();
+    await expect(memberRow.locator("code.secret")).toHaveCount(2);
+    const mfaResetTemp = await memberRow
+      .locator("code.secret")
+      .nth(1)
+      .innerText();
+    await expect(page.getByText("Segundo fator pendente")).toBeVisible();
+
+    await login(member, MEMBER, mfaResetTemp);
+    await expect(member).toHaveURL("/change-password");
+    await changeTemporary(member, MEMBER_PASSWORD);
+    await expect(member).toHaveURL("/setup-mfa");
     await member.close();
   });
 
@@ -164,7 +230,7 @@ test("enforces account roles, first access, MFA and reset revocation", async ({
     await other
       .getByRole("button", { name: "Sim, gerar novos códigos" })
       .click();
-    await expect(other.getByText("Códigos de recuperação")).toBeVisible();
+    await expect(other.locator(".code-list code")).toHaveCount(8);
     const regeneratedCode = await other
       .locator(".code-list code")
       .first()
@@ -206,9 +272,7 @@ test("keeps the interface in Brazilian Portuguese on English routes", async ({
 }) => {
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
-  await page
-    .getByRole("link", { name: "Recuperar acesso administrativo" })
-    .click();
+  await page.getByRole("link", { name: "Recuperar acesso" }).click();
   await expect(page).toHaveURL("/recover-access");
   await expect(
     page.getByRole("heading", { name: "Recuperar acesso" }),

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import {
   access,
   hasVerifiedTwoFactor,
+  homePath,
   identityPaths,
 } from "@/modules/identity/composition";
 import { Panel } from "@/modules/identity/presentation/components";
@@ -28,11 +29,14 @@ async function enrollmentState(
 }
 
 async function Enrollment() {
-  const { mfa, admin } = getMessages();
+  const { mfa, admin, financialWorkspace } = getMessages();
   const actor = await access();
-  if (!actor || actor.accessProfile !== "admin" || actor.temporaryPasswordUntil)
-    redirect(identityPaths.access);
+  if (!actor || actor.temporaryPasswordUntil) redirect(identityPaths.access);
   const state = await enrollmentState(actor);
+  const accountLabel =
+    actor.accessProfile === "admin"
+      ? admin.dashboard
+      : financialWorkspace.goToWorkspace;
   return (
     <Panel title={mfa.setupTitle} description={mfa.setupDescription}>
       <SetupMfa
@@ -43,10 +47,10 @@ async function Enrollment() {
         recoveryCodesUrl="/api/mfa/recovery-codes"
         accountLink={
           <Link
-            href={identityPaths.admin}
+            href={homePath(actor.accessProfile)}
             className="text-accent-foreground underline underline-offset-4"
           >
-            {admin.dashboard}
+            {accountLabel}
           </Link>
         }
       />

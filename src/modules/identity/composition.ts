@@ -27,8 +27,10 @@ import { CHALLENGE_COOKIE } from "./infrastructure/mfa-next";
 import { getAccess } from "./infrastructure/sessions";
 
 export {
+  destination,
   identityPaths,
   freshAdministrator,
+  homePath,
   passwordChangeRedirect,
   safeMfaNextPath,
   verifyMfaPath,
@@ -133,10 +135,10 @@ export async function changePassword(
   const isMandatory = actor.temporaryPasswordUntil !== null;
   await provision.change(actor, isMandatory ? null : current, replacement);
   await clearAttempts("change", actor.userId);
-  const target =
-    actor.accessProfile === "user"
-      ? identityPaths.financialWorkspace
-      : destination({ ...actor, temporaryPasswordUntil: null }, new Date());
+  const target = destination(
+    { ...actor, temporaryPasswordUntil: null },
+    new Date(),
+  );
   if (isMandatory) return target;
   return `${target}?status=password-changed`;
 }
@@ -153,6 +155,10 @@ export async function resetPassword(userId: string) {
   return provision.reset(await requireAccess(), userId);
 }
 
+export async function resetSecondFactor(userId: string) {
+  return provision.resetMfa(await requireAccess(), userId);
+}
+
 export async function listAccounts() {
   const session = await access();
   if (!session || destination(session, new Date()) !== identityPaths.admin)
@@ -165,6 +171,7 @@ export async function listAccounts() {
       username: true,
       email: true,
       temporaryPasswordUntil: true,
+      twoFactorEnabled: true,
     },
     orderBy: [{ name: "asc" }, { id: "asc" }],
   });

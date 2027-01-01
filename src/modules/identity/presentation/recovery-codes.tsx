@@ -9,6 +9,12 @@ import {
   AlertTitle,
 } from "@/shared/presentation/ui/alert";
 import { Button } from "@/shared/presentation/ui/button";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/shared/presentation/ui/card";
 import type { FormState } from "./components";
 import { ConfirmSubmitButton } from "./confirm-dialog";
 import { CopyButton, DownloadCodesButton } from "./copy-button";
@@ -132,5 +138,39 @@ export function IssueRecoveryCodes(props: {
         </Button>
       )}
     </form>
+  );
+}
+
+export function RecoveryCodesCard(props: {
+  headingId: string;
+  reverifyHref?: string;
+}) {
+  const { mfa } = useMessages();
+  return (
+    <Card aria-labelledby={props.headingId}>
+      <CardHeader>
+        <CardTitle
+          id={props.headingId}
+          className="flex items-center gap-2 text-xl sm:text-2xl"
+        >
+          <KeyRoundIcon className="size-5 text-muted-foreground" aria-hidden />
+          {mfa.recoveryCodesTitle}
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <IssueRecoveryCodes
+          url="/api/mfa/recovery-codes"
+          label={mfa.regenerateRecoveryCodes}
+          description={mfa.recoveryCodesDescription}
+          reverifyHref={props.reverifyHref}
+          secondary
+          confirm={{
+            title: mfa.regenerateConfirmTitle,
+            description: mfa.regenerateConfirmDescription,
+            label: mfa.regenerateConfirmButton,
+          }}
+        />
+      </CardContent>
+    </Card>
   );
 }

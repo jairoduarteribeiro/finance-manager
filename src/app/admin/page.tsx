@@ -6,13 +6,16 @@ import {
   identityPaths,
   listAccounts,
 } from "@/modules/identity/composition";
-import { AccountStatusBadge } from "@/modules/identity/presentation/account-status";
+import {
+  AccountStatusBadge,
+  MfaStatusBadge,
+} from "@/modules/identity/presentation/account-status";
 import { Panel } from "@/modules/identity/presentation/components";
 import { ConfirmIdentityForm } from "@/modules/identity/presentation/confirm-action";
 import { CreateAccountForm } from "@/modules/identity/presentation/create-account-form";
 import { DismissibleSuccessAlert } from "@/modules/identity/presentation/dismissible-alert";
 import { getMessages } from "@/modules/identity/presentation/messages";
-import { IssueRecoveryCodes } from "@/modules/identity/presentation/recovery-codes";
+import { RecoveryCodesCard } from "@/modules/identity/presentation/recovery-codes";
 import { Button } from "@/shared/presentation/ui/button";
 import {
   Card,
@@ -21,7 +24,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/shared/presentation/ui/card";
-import { createAction, resetAction } from "../actions";
+import { createAction, resetAction, resetMfaAction } from "../actions";
 import { IdentityBoundary, LogoutButton } from "../identity-ui";
 
 function CreateAccount() {
@@ -75,25 +78,41 @@ function AccountList(props: {
                   <strong className="text-base font-semibold">
                     {account.name}
                   </strong>
-                  <AccountStatusBadge
-                    temporaryPasswordUntil={account.temporaryPasswordUntil}
-                    now={props.now}
-                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <AccountStatusBadge
+                      temporaryPasswordUntil={account.temporaryPasswordUntil}
+                      now={props.now}
+                    />
+                    <MfaStatusBadge enabled={account.twoFactorEnabled} />
+                  </div>
                 </div>
                 <span className="text-sm break-all text-muted-foreground">
                   {account.username} · {account.email}
                 </span>
               </div>
-              <ConfirmIdentityForm
-                action={resetAction}
-                triggerLabel={admin.resetPassword(account.name)}
-                confirmTitle={admin.resetConfirmTitle(account.name)}
-                confirmDescription={admin.resetConfirmDescription}
-                confirmLabel={admin.resetConfirmButton}
-                reverifyHref={identityPaths.verifyMfa}
-              >
-                <input type="hidden" name="userId" value={account.id} />
-              </ConfirmIdentityForm>
+              <div className="grid gap-2">
+                <ConfirmIdentityForm
+                  action={resetAction}
+                  triggerLabel={admin.resetPassword(account.name)}
+                  confirmTitle={admin.resetConfirmTitle(account.name)}
+                  confirmDescription={admin.resetConfirmDescription}
+                  confirmLabel={admin.resetConfirmButton}
+                  reverifyHref={identityPaths.verifyMfa}
+                >
+                  <input type="hidden" name="userId" value={account.id} />
+                </ConfirmIdentityForm>
+                <ConfirmIdentityForm
+                  action={resetMfaAction}
+                  hideTrigger={!account.twoFactorEnabled}
+                  triggerLabel={admin.resetMfa(account.name)}
+                  confirmTitle={admin.resetMfaConfirmTitle(account.name)}
+                  confirmDescription={admin.resetMfaConfirmDescription}
+                  confirmLabel={admin.resetMfaConfirmButton}
+                  reverifyHref={identityPaths.verifyMfa}
+                >
+                  <input type="hidden" name="userId" value={account.id} />
+                </ConfirmIdentityForm>
+              </div>
             </li>
           ))}
         </ul>
@@ -148,34 +167,10 @@ async function AdminScreen(props: {
         <CreateAccount />
         <AccountList accounts={accounts} now={now} />
       </div>
-      <Card aria-labelledby="recovery-codes-heading">
-        <CardHeader>
-          <CardTitle
-            id="recovery-codes-heading"
-            className="flex items-center gap-2 text-xl sm:text-2xl"
-          >
-            <KeyRoundIcon
-              className="size-5 text-muted-foreground"
-              aria-hidden
-            />
-            {admin.recoveryCodesTitle}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <IssueRecoveryCodes
-            url="/api/mfa/recovery-codes"
-            label={admin.regenerateRecoveryCodes}
-            description={admin.recoveryCodesDescription}
-            reverifyHref={identityPaths.verifyMfa}
-            secondary
-            confirm={{
-              title: admin.regenerateConfirmTitle,
-              description: admin.regenerateConfirmDescription,
-              label: admin.regenerateConfirmButton,
-            }}
-          />
-        </CardContent>
-      </Card>
+      <RecoveryCodesCard
+        headingId="recovery-codes-heading"
+        reverifyHref={identityPaths.verifyMfa}
+      />
     </div>
   );
 }

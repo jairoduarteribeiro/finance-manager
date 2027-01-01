@@ -1,4 +1,9 @@
-import { CheckCircle2Icon, ClockIcon, ShieldAlertIcon } from "lucide-react";
+import {
+  CheckCircle2Icon,
+  ClockIcon,
+  ShieldAlertIcon,
+  ShieldCheckIcon,
+} from "lucide-react";
 
 import { Badge } from "@/shared/presentation/ui/badge";
 import { getMessages } from "./messages";
@@ -40,6 +45,24 @@ export function AccountStatusBadge(props: {
     <Badge variant="destructive">
       <ShieldAlertIcon aria-hidden />
       {admin.statusExpired}
+    </Badge>
+  );
+}
+
+export function MfaStatusBadge(props: { enabled: boolean }) {
+  const { admin } = getMessages();
+  if (props.enabled) {
+    return (
+      <Badge variant="success">
+        <ShieldCheckIcon aria-hidden />
+        {admin.mfaActive}
+      </Badge>
+    );
+  }
+  return (
+    <Badge variant="warning">
+      <ShieldAlertIcon aria-hidden />
+      {admin.mfaPending}
     </Badge>
   );
 }

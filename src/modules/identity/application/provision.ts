@@ -6,7 +6,7 @@ import {
   validPassword,
   type AccountDetails,
 } from "../domain/policy";
-import { freshAdministrator, type SessionAccess } from "./access";
+import { freshAdministrator, freshFactor, type SessionAccess } from "./access";
 
 type Temporary = { hash: string; expiresAt: Date };
 
@@ -17,6 +17,11 @@ export type AccountWriter = {
     actor: SessionAccess,
   ): Promise<void>;
   reset(userId: string, secret: Temporary, actor: SessionAccess): Promise<void>;
+  resetMfa(
+    userId: string,
+    secret: Temporary,
+    actor: SessionAccess,
+  ): Promise<void>;
   change(input: {
     actor: SessionAccess;
     current: string | null;
@@ -51,6 +56,13 @@ export class ProvisionAccounts {
     this.authorize(actor);
     const { password, secret } = await this.temporary();
     await this.ports.writer.reset(userId, secret, actor);
+    return password;
+  }
+
+  async resetMfa(actor: SessionAccess, userId: string) {
+    this.authorize(actor);
+    const { password, secret } = await this.temporary();
+    await this.ports.writer.resetMfa(userId, secret, actor);
     return password;
   }
 
@@ -89,9 +101,7 @@ export class ProvisionAccounts {
 
   private needsFreshFactor(actor: SessionAccess) {
     return (
-      actor.accessProfile === "admin" &&
-      !actor.temporaryPasswordUntil &&
-      !freshAdministrator(actor, this.ports.now())
+      !actor.temporaryPasswordUntil && !freshFactor(actor, this.ports.now())
     );
   }
 

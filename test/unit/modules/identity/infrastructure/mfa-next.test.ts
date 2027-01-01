@@ -192,6 +192,17 @@ describe("Next MFA verification", () => {
     });
   });
 
+  it("allows an enrolled user to verify their second factor", async () => {
+    const member: SessionAccess = { ...actor, accessProfile: "user" };
+    mocks.getAccess.mockResolvedValueOnce(member).mockResolvedValueOnce(member);
+    await expect(verifyMfa(code, false)).resolves.toEqual([]);
+    expect(mocks.complete).toHaveBeenCalledWith({
+      access: member,
+      token: "test-token",
+      enrollment: false,
+    });
+  });
+
   it("rejects malformed, unauthorized, or throttled requests before reaching the factor verifier", async () => {
     await expect(verifyMfa("123", false)).rejects.toThrow(
       "mfaCodeMustHaveSixDigits",
@@ -200,7 +211,11 @@ describe("Next MFA verification", () => {
     await expect(verifyMfa(code, true)).rejects.toThrow("mfaSetupUnavailable");
     mocks.getAccess.mockResolvedValueOnce(null);
     await expect(verifyMfa(code, false)).rejects.toThrow("mfaSignInRequired");
-    mocks.getAccess.mockResolvedValueOnce({ ...actor, accessProfile: "user" });
+    mocks.getAccess.mockResolvedValueOnce({
+      ...actor,
+      accessProfile: "user",
+      twoFactorEnabled: false,
+    });
     await expect(verifyMfa(code, false)).rejects.toThrow("mfaSetupUnavailable");
     mocks.getAccess.mockResolvedValueOnce({
       ...actor,

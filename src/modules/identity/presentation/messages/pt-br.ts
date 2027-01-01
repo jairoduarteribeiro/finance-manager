@@ -1,14 +1,4 @@
-import type { IdentityErrorCode } from "../../application/error";
-
-type FormErrorCode =
-  | IdentityErrorCode
-  | "operationFailed"
-  | "passwordsDoNotMatch"
-  | "invalidOrigin"
-  | "mfaConfirmationFailed"
-  | "mfaCodeRequired"
-  | "recoveryCodesFailed"
-  | "connectionFailed";
+import { ptBRErrors } from "./pt-br-errors";
 
 export const ptBR = {
   shell: {
@@ -54,7 +44,7 @@ export const ptBR = {
     title: "Entrar",
     description: "Acesse sua conta no Finance Manager.",
     help: "Esqueceu a senha? Fale com o administrador.",
-    recover: "Recuperar acesso administrativo",
+    recover: "Recuperar acesso",
   },
   recovery: {
     title: "Recuperar acesso",
@@ -101,12 +91,20 @@ export const ptBR = {
     statusActive: "Ativo",
     statusPending: "Senha temporária pendente",
     statusExpired: "Senha temporária expirada",
+    mfaActive: "Segundo fator ativo",
+    mfaPending: "Segundo fator pendente",
     expiresAt: (label: string) => `Expira em ${label}`,
     resetPassword: (name: string) => `Redefinir senha de ${name}`,
     resetConfirmTitle: (name: string) => `Redefinir senha de ${name}?`,
     resetConfirmDescription:
       "Todas as sessões ativas deste usuário serão encerradas imediatamente e uma nova senha temporária válida por 24 horas será gerada.",
     resetConfirmButton: "Sim, redefinir senha",
+    resetMfa: (name: string) => `Redefinir segundo fator de ${name}`,
+    resetMfaConfirmTitle: (name: string) =>
+      `Redefinir segundo fator de ${name}?`,
+    resetMfaConfirmDescription:
+      "O autenticador e os códigos de recuperação deste usuário serão removidos, todas as sessões ativas serão encerradas imediatamente e uma nova senha temporária válida por 24 horas será gerada.",
+    resetMfaConfirmButton: "Sim, redefinir segundo fator",
     title: "Administrar usuários",
     manageAccount: "Gerenciar sua conta",
     verify: "Confirmar segundo fator",
@@ -123,6 +121,8 @@ export const ptBR = {
   },
   financialWorkspace: {
     title: "Área financeira",
+    goToWorkspace: "Ir para a área financeira",
+    manageAccount: "Gerenciar sua conta",
     greeting: (name: string) =>
       `Olá, ${name}. Você está na área compartilhada.`,
     placeholderNotice:
@@ -133,16 +133,24 @@ export const ptBR = {
     description:
       "Informe o código de 6 dígitos do seu aplicativo autenticador.",
     submit: "Confirmar",
+    verify: "Confirmar segundo fator",
     useRecoveryCode: "Usar um código de recuperação",
     code: "Código do autenticador",
     codeHint: "Você pode digitar ou colar o código (espaços são ignorados).",
     setupTitle: "Configurar segundo fator",
-    setupDescription:
-      "Use um aplicativo autenticador para proteger a conta administrativa.",
+    setupDescription: "Use um aplicativo autenticador para proteger sua conta.",
     setupPasswordHint:
       "Por segurança, confirme sua senha atual para gerar a chave do autenticador.",
     setupKeyLabel: "Chave de configuração manual",
     recoveryCodes: "Códigos de recuperação",
+    recoveryCodesTitle: "Códigos de recuperação",
+    recoveryCodesDescription:
+      "Gere novos códigos offline caso tenha perdido ou usado os anteriores. Os códigos antigos serão invalidados.",
+    regenerateRecoveryCodes: "Gerar novos códigos",
+    regenerateConfirmTitle: "Gerar novos códigos de recuperação?",
+    regenerateConfirmDescription:
+      "Todos os códigos de recuperação gerados anteriormente serão invalidados imediatamente. Guarde os novos códigos offline.",
+    regenerateConfirmButton: "Sim, gerar novos códigos",
     recoveryCodesInstructions:
       "Guarde estes códigos offline. Cada código pode ser usado uma única vez.",
     recoveryCodesPending:
@@ -162,40 +170,5 @@ export const ptBR = {
     verifying: "Verificando…",
     confirmSetup: "Confirmar configuração",
   },
-  errors: {
-    signInRequired: "Entre para continuar.",
-    signInFailed:
-      "Não foi possível entrar. Confira seus dados ou tente novamente mais tarde.",
-    tryAgainLater: "Tente novamente mais tarde.",
-    duplicateAccount: "O nome de usuário ou e-mail já está cadastrado.",
-    invalidAccountDetails: "Informe nome, e-mail e nome de usuário válidos.",
-    invalidName: "Informe um nome válido (até 100 caracteres).",
-    invalidUsername:
-      "Informe um nome de usuário com 8 a 20 letras minúsculas (a–z).",
-    invalidEmail: "Informe um endereço de e-mail válido.",
-    invalidCurrentPassword: "Confira a senha atual.",
-    invalidPasswordLength: "Use uma senha de 15 a 128 caracteres.",
-    passwordUnchanged: "Escolha uma senha diferente da atual.",
-    compromisedPassword:
-      "Essa senha consta em vazamentos conhecidos. Escolha outra.",
-    passwordChangeFailed:
-      "Não foi possível trocar a senha. Confira a senha atual e a sessão.",
-    secondFactorRequired: "Confirme o segundo fator para continuar.",
-    accountNotFound: "Conta de usuário não encontrada.",
-    passwordCheckUnavailable:
-      "A verificação de senha está indisponível. Tente novamente em instantes.",
-    mfaSetupUnavailable: "Configuração indisponível.",
-    mfaSetupFailed: "Não foi possível configurar. Confira a senha atual.",
-    mfaSignInRequired: "Entre novamente para confirmar o código.",
-    mfaCodeMustHaveSixDigits: "Informe o código de seis dígitos.",
-    invalidMfaCode: "Código inválido, já usado ou expirado. Tente novamente.",
-    operationFailed:
-      "Não foi possível concluir a operação. Confira os dados e tente novamente.",
-    passwordsDoNotMatch: "As senhas precisam coincidir.",
-    invalidOrigin: "Origem inválida.",
-    mfaConfirmationFailed: "Não foi possível confirmar o autenticador.",
-    mfaCodeRequired: "Informe o código do autenticador.",
-    recoveryCodesFailed: "Não foi possível gerar os códigos de recuperação.",
-    connectionFailed: "Falha na conexão. Tente novamente.",
-  } satisfies Record<FormErrorCode, string>,
+  errors: ptBRErrors,
 };

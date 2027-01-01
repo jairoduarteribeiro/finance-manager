@@ -12,6 +12,7 @@ import {
   publicIdentityError,
   recover,
   resetPassword,
+  resetSecondFactor,
   safeMfaNextPath,
   signOut,
   verifyMfa,
@@ -85,6 +86,14 @@ export async function createAction(_state: FormState, form: FormData) {
 export async function resetAction(_state: FormState, form: FormData) {
   return submit(async () => {
     const password = await resetPassword(field(form, "userId"));
+    revalidatePath(identityPaths.admin);
+    return { password };
+  });
+}
+
+export async function resetMfaAction(_state: FormState, form: FormData) {
+  return submit(async () => {
+    const password = await resetSecondFactor(field(form, "userId"));
     revalidatePath(identityPaths.admin);
     return { password };
   });

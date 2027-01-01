@@ -232,11 +232,21 @@ describe("account and session persistence", () => {
     expect(await database().auditEvent.count()).toBe(0);
   });
 
-  it("invalidates the user's sessions and pending challenges atomically on reset", async () => {
+  it("invalidates the user's sessions and pending challenges atomically on reset while preserving MFA", async () => {
     const adminUser = await account("admin");
     await addRecoveryCodes(adminUser.id);
     const admin = await session(adminUser);
-    const member = await account("user");
+    const member = await account("user", { twoFactorEnabled: true });
+    await database().twoFactor.create({
+      data: {
+        id: randomUUID(),
+        userId: member.id,
+        secret: "fixture",
+        backupCodes: "fixture",
+        verified: true,
+      },
+    });
+    await addRecoveryCodes(member.id);
     const previous = await session(member);
     await challenge(member.id);
     await challenge(admin.access.userId);
@@ -250,7 +260,14 @@ describe("account and session persistence", () => {
     ).toMatchObject({
       credentialVersion: 1,
       temporaryPasswordUntil: next.expiresAt,
+      twoFactorEnabled: true,
     });
+    expect(
+      await database().twoFactor.count({ where: { userId: member.id } }),
+    ).toBe(1);
+    expect(
+      await database().recoveryCode.count({ where: { userId: member.id } }),
+    ).toBe(1);
     expect(await storedCredential(member.id)).toBe(next.hash);
     expect(
       await database().session.findUnique({ where: { id: previous.row.id } }),
@@ -265,6 +282,64 @@ describe("account and session persistence", () => {
     ).toBe(1);
     expect(await database().auditEvent.findFirst()).toMatchObject({
       kind: "password.reset",
+      subjectId: member.id,
+    });
+  });
+
+  it("removes a user's MFA factor, recovery codes, and sessions while issuing a temporary password on resetMfa", async () => {
+    const adminUser = await account("admin");
+    await addRecoveryCodes(adminUser.id);
+    const admin = await session(adminUser);
+    const staleAdmin = await session(adminUser, {
+      mfaVerifiedAt: new Date(Date.now() - ADMIN_FRESH),
+    });
+    const member = await account("user", { twoFactorEnabled: true });
+    await database().twoFactor.create({
+      data: {
+        id: randomUUID(),
+        userId: member.id,
+        secret: "fixture",
+        backupCodes: "fixture",
+        verified: true,
+      },
+    });
+    await addRecoveryCodes(member.id);
+    const previous = await session(member);
+    await challenge(member.id);
+    const next = {
+      hash: await hashPassword(replacement),
+      expiresAt: issued().expiresAt,
+    };
+    await expect(
+      accountWriter.resetMfa(member.id, next, staleAdmin.access),
+    ).rejects.toThrow("secondFactorRequired");
+    await expect(
+      accountWriter.resetMfa(adminUser.id, next, admin.access),
+    ).rejects.toThrow("accountNotFound");
+    await accountWriter.resetMfa(member.id, next, admin.access);
+    expect(
+      await database().user.findUnique({ where: { id: member.id } }),
+    ).toMatchObject({
+      credentialVersion: 1,
+      temporaryPasswordUntil: next.expiresAt,
+      twoFactorEnabled: false,
+    });
+    expect(
+      await database().twoFactor.count({ where: { userId: member.id } }),
+    ).toBe(0);
+    expect(
+      await database().recoveryCode.count({ where: { userId: member.id } }),
+    ).toBe(0);
+    expect(await storedCredential(member.id)).toBe(next.hash);
+    expect(
+      await database().session.findUnique({ where: { id: previous.row.id } }),
+    ).toBeNull();
+    expect(
+      await database().verification.count({ where: { value: member.id } }),
+    ).toBe(0);
+    expect(await database().auditEvent.findFirst()).toMatchObject({
+      kind: "mfa.reset",
+      actorId: adminUser.id,
       subjectId: member.id,
     });
   });
@@ -310,15 +385,29 @@ describe("account and session persistence", () => {
     });
   });
 
-  it("rejects an expired temporary password and a stale administrator factor", async () => {
-    const expired = await session(
-      await account("user", { temporaryPasswordUntil: new Date(0) }),
-    );
+  it("rejects an expired temporary password and a stale factor for both profiles", async () => {
+    const member = await account("user", { twoFactorEnabled: true });
+    await addRecoveryCodes(member.id);
+    const staleMember = await session(member, {
+      mfaVerifiedAt: new Date(Date.now() - ADMIN_FRESH),
+    });
     const admin = await account("admin");
     await addRecoveryCodes(admin.id);
     const stale = await session(admin, {
       mfaVerifiedAt: null,
     });
+    const expiredUserId = await insertAccount(database(), {
+      details: {
+        username: "expiredmember",
+        name: "Expired Member",
+        email: "expired@example.test",
+      },
+      accessProfile: "user",
+      secret: { hash: digest, expiresAt: new Date(0) },
+    });
+    const expired = await session(
+      await database().user.findUniqueOrThrow({ where: { id: expiredUserId } }),
+    );
     await expect(
       accountWriter.change({
         actor: expired.access,
@@ -333,7 +422,15 @@ describe("account and session persistence", () => {
         replacement,
       }),
     ).rejects.toThrow("secondFactorRequired");
+    await expect(
+      accountWriter.change({
+        actor: staleMember.access,
+        current: password,
+        replacement,
+      }),
+    ).rejects.toThrow("secondFactorRequired");
     expect(await storedCredential(stale.access.userId)).toBe(digest);
+    expect(await storedCredential(staleMember.access.userId)).toBe(digest);
   });
 
   it("extends activity only for a valid Better Auth session with the current credential version", async () => {
@@ -592,7 +689,7 @@ describe("enrollment and recovery", () => {
     ).toBe(1);
   });
 
-  it("requires the current administrator session and completed password change for enrollment", async () => {
+  it("requires a current session and completed password change for enrollment and allows member enrollment and recovery", async () => {
     const admin = await account("admin", {
       temporaryPasswordUntil: issued().expiresAt,
       twoFactorEnabled: false,
@@ -615,21 +712,27 @@ describe("enrollment and recovery", () => {
     await expect(
       completeMfa({ access, token: row.token, enrollment: true }),
     ).rejects.toThrow("Access changed");
-    const member = await session(await account("user"));
-    await expect(
-      completeMfa({
-        access: member.access,
-        token: member.row.token,
-        enrollment: true,
-      }),
-    ).rejects.toThrow("Access changed");
+
+    const memberUser = await account("user", { twoFactorEnabled: true });
+    const member = await session(memberUser);
+    const codes = await completeMfa({
+      access: member.access,
+      token: member.row.token,
+      enrollment: true,
+    });
+    expect(codes).toHaveLength(8);
     await expect(
       recoverFactor({
         username: memberDetails.username,
         password,
-        code: temporaryPassword(),
+        code: codes[0],
       }),
-    ).resolves.toBeNull();
+    ).resolves.toEqual({ userId: memberUser.id, credentialVersion: 1 });
+    expect(
+      await database().auditEvent.count({
+        where: { kind: "mfa.recovered", actorId: memberUser.id },
+      }),
+    ).toBe(1);
   });
 
   it("seeds a single administrator, and preserves or clears the old factor as authorized by the operator", async () => {

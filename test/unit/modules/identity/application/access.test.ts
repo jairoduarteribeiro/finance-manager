@@ -10,6 +10,8 @@ import {
   destination,
   expired,
   freshAdministrator,
+  freshFactor,
+  homePath,
   passwordChangeRedirect,
   safeMfaNextPath,
   verifyMfaPath,
@@ -74,10 +76,10 @@ describe("post-login routing", () => {
       "/change-password",
     ],
     [{ temporaryPasswordUntil: now }, "/"],
-    [
-      { accessProfile: "user", twoFactorEnabled: false },
-      "/financial-workspace",
-    ],
+    [{ accessProfile: "user", twoFactorEnabled: false }, "/setup-mfa"],
+    [{ accessProfile: "user", mfaVerifiedAt: null }, "/verify-mfa"],
+    [{ accessProfile: "user", recoveryCodeCount: 0 }, "/setup-mfa"],
+    [{ accessProfile: "user" }, "/financial-workspace"],
     [{ mfaRecoveryUntil: new Date(now.getTime() + 1) }, "/setup-mfa"],
     [{ mfaRecoveryUntil: now }, "/"],
     [{ twoFactorEnabled: false }, "/setup-mfa"],
@@ -91,10 +93,23 @@ describe("post-login routing", () => {
     },
   );
 
-  it("requires a fresh admin factor for sensitive actions", () => {
+  it("requires a fresh factor for sensitive actions across profiles", () => {
+    expect(homePath("admin")).toBe("/admin");
+    expect(homePath("user")).toBe("/financial-workspace");
     expect(freshAdministrator({ ...admin, accessProfile: "user" }, now)).toBe(
       false,
     );
+    expect(freshFactor({ ...admin, accessProfile: "user" }, now)).toBe(true);
+    expect(
+      freshFactor(
+        {
+          ...admin,
+          accessProfile: "user",
+          mfaVerifiedAt: before(ADMIN_FRESH),
+        },
+        now,
+      ),
+    ).toBe(false);
     expect(freshAdministrator({ ...admin, mfaVerifiedAt: null }, now)).toBe(
       false,
     );
@@ -109,6 +124,12 @@ describe("post-login routing", () => {
     );
     expect(
       canIssueRecoveryCodes(
+        { ...admin, accessProfile: "user", recoveryCodeCount: 0 },
+        now,
+      ),
+    ).toBe(true);
+    expect(
+      canIssueRecoveryCodes(
         { ...admin, mfaRecoveryUntil: new Date(now.getTime() + 1) },
         now,
       ),
@@ -121,12 +142,20 @@ describe("post-login routing", () => {
     ).toBe(true);
   });
 
-  it("guards voluntary and temporary password changes by profile and MFA freshness", () => {
+  it("guards voluntary and temporary password changes uniformly with MFA freshness", () => {
     const temp = new Date(now.getTime() + 1);
+    const user: SessionAccess = { ...admin, accessProfile: "user" };
     expect(passwordChangeRedirect(admin, now)).toBeNull();
+    expect(passwordChangeRedirect(user, now)).toBeNull();
     expect(
       passwordChangeRedirect(
         { ...admin, mfaVerifiedAt: before(ADMIN_FRESH) },
+        now,
+      ),
+    ).toBe("/verify-mfa?next=%2Fchange-password");
+    expect(
+      passwordChangeRedirect(
+        { ...user, mfaVerifiedAt: before(ADMIN_FRESH) },
         now,
       ),
     ).toBe("/verify-mfa?next=%2Fchange-password");
@@ -137,11 +166,11 @@ describe("post-login routing", () => {
       passwordChangeRedirect({ ...admin, mfaRecoveryUntil: temp }, now),
     ).toBe("/access");
     expect(
-      passwordChangeRedirect({ ...admin, twoFactorEnabled: false }, now),
+      passwordChangeRedirect({ ...user, twoFactorEnabled: false }, now),
     ).toBe("/setup-mfa");
-    expect(
-      passwordChangeRedirect({ ...admin, recoveryCodeCount: 0 }, now),
-    ).toBe("/setup-mfa");
+    expect(passwordChangeRedirect({ ...user, recoveryCodeCount: 0 }, now)).toBe(
+      "/setup-mfa",
+    );
     expect(
       passwordChangeRedirect(
         { ...admin, temporaryPasswordUntil: temp, mfaVerifiedAt: null },
@@ -152,13 +181,16 @@ describe("post-login routing", () => {
       passwordChangeRedirect({ ...admin, temporaryPasswordUntil: temp }, now),
     ).toBeNull();
     expect(
-      passwordChangeRedirect({ ...admin, accessProfile: "user" }, now),
+      passwordChangeRedirect({ ...user, temporaryPasswordUntil: temp }, now),
     ).toBeNull();
   });
 
   it("restricts MFA next redirects to an internal allowlist", () => {
     expect(safeMfaNextPath("/change-password")).toBe("/change-password");
     expect(safeMfaNextPath("/admin")).toBe("/admin");
+    expect(safeMfaNextPath("/financial-workspace")).toBe(
+      "/financial-workspace",
+    );
     expect(safeMfaNextPath("https://evil.example")).toBe("/access");
     expect(safeMfaNextPath("//evil.example")).toBe("/access");
     expect(safeMfaNextPath(null)).toBe("/access");

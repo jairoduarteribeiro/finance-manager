@@ -48,7 +48,6 @@ async function isResumingRecovery(
   now: Date,
 ) {
   if (
-    access.accessProfile !== "admin" ||
     access.temporaryPasswordUntil ||
     !access.mfaRecoveryUntil ||
     access.mfaRecoveryUntil <= now

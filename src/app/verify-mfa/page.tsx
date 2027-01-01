@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import {
   access,
+  homePath,
   identityPaths,
   safeMfaNextPath,
 } from "@/modules/identity/composition";
@@ -43,7 +44,11 @@ async function VerifyMfaScreen(props: {
         </Link>
         <Link
           className="inline-flex w-fit items-center gap-1.5 text-muted-foreground underline underline-offset-4 hover:text-foreground"
-          href={isAuthenticated ? identityPaths.admin : identityPaths.signIn}
+          href={
+            isAuthenticated
+              ? homePath(actor.accessProfile)
+              : identityPaths.signIn
+          }
         >
           <ArrowLeftIcon className="size-4 shrink-0" aria-hidden />
           {isAuthenticated ? common.back : common.backToSignIn}

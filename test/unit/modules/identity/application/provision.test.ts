@@ -33,6 +33,7 @@ const replacement = "New personal password";
 const writer = {
   create: vi.fn().mockResolvedValue(undefined),
   reset: vi.fn().mockResolvedValue(undefined),
+  resetMfa: vi.fn().mockResolvedValue(undefined),
   change: vi.fn().mockResolvedValue(true),
 };
 const hash = vi.fn().mockResolvedValue(secret.hash);
@@ -56,9 +57,11 @@ describe("temporary password issuance", () => {
     expect(writer.create).toHaveBeenCalledWith(details, secret, actor);
   });
 
-  it("passes the hashed credential and expiration to reset", async () => {
+  it("passes the hashed credential and expiration to reset and resetMfa", async () => {
     await expect(provision.reset(actor, "member")).resolves.toBe(temporary);
     expect(writer.reset).toHaveBeenCalledWith("member", secret, actor);
+    await expect(provision.resetMfa(actor, "member")).resolves.toBe(temporary);
+    expect(writer.resetMfa).toHaveBeenCalledWith("member", secret, actor);
   });
 
   it("rejects invalid details and unauthorized issuance before writing", async () => {
@@ -77,9 +80,13 @@ describe("temporary password issuance", () => {
     await expect(
       provision.reset({ ...actor, accessProfile: "user" }, "member"),
     ).rejects.toThrow("secondFactorRequired");
+    await expect(
+      provision.resetMfa({ ...actor, accessProfile: "user" }, "member"),
+    ).rejects.toThrow("secondFactorRequired");
     expect(hash).not.toHaveBeenCalled();
     expect(writer.create).not.toHaveBeenCalled();
     expect(writer.reset).not.toHaveBeenCalled();
+    expect(writer.resetMfa).not.toHaveBeenCalled();
   });
 });
 
@@ -99,17 +106,21 @@ describe("password change", () => {
     },
   );
 
-  it("requires a fresh administrator factor for voluntary password changes", async () => {
-    const stale = {
-      ...actor,
-      mfaVerifiedAt: new Date(now.getTime() - ADMIN_FRESH),
-    };
-    await expect(
-      provision.change(stale, previous, replacement),
-    ).rejects.toThrow("secondFactorRequired");
-    expect(compromised).not.toHaveBeenCalled();
-    expect(writer.change).not.toHaveBeenCalled();
-  });
+  it.each(["admin", "user"] as const)(
+    "requires a fresh %s factor for voluntary password changes",
+    async (accessProfile) => {
+      const stale = {
+        ...actor,
+        accessProfile,
+        mfaVerifiedAt: new Date(now.getTime() - ADMIN_FRESH),
+      };
+      await expect(
+        provision.change(stale, previous, replacement),
+      ).rejects.toThrow("secondFactorRequired");
+      expect(compromised).not.toHaveBeenCalled();
+      expect(writer.change).not.toHaveBeenCalled();
+    },
+  );
 
   it("refuses breached passwords and propagates outages without writing", async () => {
     compromised

@@ -1,6 +1,9 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AccountStatusBadge } from "@/modules/identity/presentation/account-status";
+import {
+  AccountStatusBadge,
+  MfaStatusBadge,
+} from "@/modules/identity/presentation/account-status";
 import {
   CodeField,
   Field,
@@ -17,7 +20,10 @@ import {
 import { CreateAccountForm } from "@/modules/identity/presentation/create-account-form";
 import { DismissibleSuccessAlert } from "@/modules/identity/presentation/dismissible-alert";
 import { PasswordChangeFields } from "@/modules/identity/presentation/interactive-fields";
-import { IssueRecoveryCodes } from "@/modules/identity/presentation/recovery-codes";
+import {
+  IssueRecoveryCodes,
+  RecoveryCodesCard,
+} from "@/modules/identity/presentation/recovery-codes";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -157,6 +163,58 @@ describe("interactive feedback and helpers", () => {
     expect(screen.getByLabelText<HTMLInputElement>("Nome").value).toBe("");
   });
 
+  it("keeps displaying the issued password even if hideTrigger turns true after submission", async () => {
+    const action = vi.fn().mockResolvedValue({ password: "reset-temp-value" });
+    const { rerender } = render(
+      <ConfirmIdentityForm
+        action={action}
+        triggerLabel="Redefinir segundo fator"
+        confirmTitle="Confirmar?"
+        confirmDescription="Remove o segundo fator."
+        confirmLabel="Sim, redefinir"
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Redefinir segundo fator" }),
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Sim, redefinir" }),
+    );
+    expect((await screen.findByRole("status")).textContent).toContain(
+      "reset-temp-value",
+    );
+    rerender(
+      <ConfirmIdentityForm
+        action={action}
+        hideTrigger
+        triggerLabel="Redefinir segundo fator"
+        confirmTitle="Confirmar?"
+        confirmDescription="Remove o segundo fator."
+        confirmLabel="Sim, redefinir"
+      />,
+    );
+    expect(
+      screen.queryByRole("button", { name: "Redefinir segundo fator" }),
+    ).toBeNull();
+    expect(screen.getByRole("status").textContent).toContain(
+      "reset-temp-value",
+    );
+  });
+
+  it("hides ConfirmIdentityForm when hideTrigger is set without pending feedback", () => {
+    const { container } = render(
+      <ConfirmIdentityForm
+        action={vi.fn()}
+        hideTrigger
+        triggerLabel="Redefinir segundo fator"
+        confirmTitle="Confirmar?"
+        confirmDescription="Remove o segundo fator."
+        confirmLabel="Sim, redefinir"
+      />,
+    );
+    expect(container.innerHTML).toBe("");
+  });
+
   it("requires confirmation before submitting destructive reset actions", async () => {
     const action = vi.fn().mockResolvedValue({ password: "reset-temp-value" });
     render(
@@ -249,7 +307,7 @@ describe("interactive feedback and helpers", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
-  it("renders active, pending, and expired account status badges", () => {
+  it("renders active, pending, and expired account status badges and MFA badges", () => {
     const now = new Date("2026-01-01T12:00:00Z");
     const future = new Date("2026-01-02T12:00:00Z");
     const past = new Date("2025-12-31T12:00:00Z");
@@ -258,11 +316,17 @@ describe("interactive feedback and helpers", () => {
         <AccountStatusBadge temporaryPasswordUntil={null} now={now} />
         <AccountStatusBadge temporaryPasswordUntil={future} now={now} />
         <AccountStatusBadge temporaryPasswordUntil={past} now={now} />
+        <MfaStatusBadge enabled />
+        <MfaStatusBadge enabled={false} />
+        <RecoveryCodesCard headingId="test-codes" reverifyHref="/verify-mfa" />
       </>,
     );
     expect(screen.getByText("Ativo")).toBeDefined();
     expect(screen.getByText("Senha temporária pendente")).toBeDefined();
     expect(screen.getByText(/Expira em/)).toBeDefined();
     expect(screen.getByText("Senha temporária expirada")).toBeDefined();
+    expect(screen.getByText("Segundo fator ativo")).toBeDefined();
+    expect(screen.getByText("Segundo fator pendente")).toBeDefined();
+    expect(screen.getByText("Códigos de recuperação")).toBeDefined();
   });
 });

@@ -98,7 +98,7 @@ export function SetupMfa(props: {
     );
   if (setup.qr)
     return (
-      <ConfirmForm
+      <MfaConfirmForm
         setup={setup}
         done={done}
         submit={finish}
@@ -108,7 +108,7 @@ export function SetupMfa(props: {
   return <SetupPrompt setup={setup} begin={begin} starting={starting} />;
 }
 
-function ConfirmForm(props: {
+export function MfaConfirmForm(props: {
   setup: FormState;
   done: FormState;
   submit: (form: FormData) => void;

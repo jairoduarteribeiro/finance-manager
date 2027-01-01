@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import {
   access,
+  homePath,
   identityPaths,
   passwordChangeRedirect,
   verifyMfaPath,
@@ -80,10 +81,7 @@ async function PasswordScreen() {
   if (!actor) redirect(identityPaths.signIn);
   const target = passwordChangeRedirect(actor, new Date());
   if (target) redirect(target);
-  const backHref =
-    actor.accessProfile === "admin"
-      ? identityPaths.admin
-      : identityPaths.financialWorkspace;
+  const backHref = homePath(actor.accessProfile);
   return (
     <ChangePassword
       temporary={actor.temporaryPasswordUntil !== null}

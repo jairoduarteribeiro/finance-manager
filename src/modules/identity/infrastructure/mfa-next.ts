@@ -61,11 +61,7 @@ async function actorAllowed(
   enrollment: boolean,
 ) {
   if (enrollment) return enrollmentAllowed(actor);
-  return (
-    actor.accessProfile === "admin" &&
-    actor.twoFactorEnabled &&
-    !actor.mfaRecoveryUntil
-  );
+  return actor.twoFactorEnabled && !actor.mfaRecoveryUntil;
 }
 
 async function proofFor(request: Headers, enrollment: boolean) {
