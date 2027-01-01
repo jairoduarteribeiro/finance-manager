@@ -17,7 +17,7 @@ export function InputOTP({
     <OTPInput
       data-slot="input-otp"
       containerClassName={cn(
-        "flex items-center gap-2 has-disabled:opacity-50",
+        "flex w-full max-w-[18.5rem] flex-wrap items-center gap-1 sm:gap-2 has-disabled:opacity-50",
         containerClassName,
       )}
       className={cn("disabled:cursor-not-allowed", className)}
@@ -30,7 +30,7 @@ export function InputOTPGroup({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       data-slot="input-otp-group"
-      className={cn("flex items-center", className)}
+      className={cn("flex min-w-0 flex-1 items-center", className)}
       {...props}
     />
   );
@@ -48,7 +48,7 @@ export function InputOTPSlot({
       data-slot="input-otp-slot"
       data-active={slot.isActive}
       className={cn(
-        "relative flex size-11 items-center justify-center border-y border-r border-input bg-card font-mono text-lg font-semibold text-foreground transition-colors first:rounded-l-md first:border-l last:rounded-r-md data-[active=true]:z-10 data-[active=true]:border-ring data-[active=true]:ring-[3px] data-[active=true]:ring-ring/30",
+        "relative flex h-11 max-w-11 min-w-0 flex-1 items-center justify-center border-y border-r border-input bg-card font-mono text-lg font-semibold text-foreground transition-colors first:rounded-l-md first:border-l last:rounded-r-md data-[active=true]:z-10 data-[active=true]:border-ring data-[active=true]:outline-2 data-[active=true]:-outline-offset-2 data-[active=true]:outline-ring",
         className,
       )}
       {...props}
@@ -67,8 +67,8 @@ export function InputOTPSeparator(props: ComponentProps<"div">) {
   return (
     <div
       data-slot="input-otp-separator"
-      role="separator"
-      className="text-muted-foreground"
+      aria-hidden="true"
+      className="shrink-0 text-muted-foreground"
       {...props}
     >
       <MinusIcon className="size-4" aria-hidden />

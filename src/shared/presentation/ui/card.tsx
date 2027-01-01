@@ -25,12 +25,21 @@ export function CardHeader({ className, ...props }: ComponentProps<"div">) {
   );
 }
 
-export function CardTitle({ className, ...props }: ComponentProps<"h1">) {
+type CardHeadingTag = "h1" | "h2" | "h3";
+
+export function CardTitle({
+  as: Heading = "h2",
+  className,
+  ...props
+}: ComponentProps<"h2"> & { as?: CardHeadingTag }) {
+  const sizeClass =
+    Heading === "h1" ? "text-3xl sm:text-4xl" : "text-xl sm:text-2xl";
   return (
-    <h1
+    <Heading
       data-slot="card-title"
       className={cn(
-        "m-0 text-3xl leading-tight font-semibold tracking-tight sm:text-4xl",
+        "m-0 leading-tight font-semibold tracking-tight",
+        sizeClass,
         className,
       )}
       {...props}
