@@ -47,7 +47,6 @@ ENV NODE_ENV=production \
     PORT=3000
 COPY --link --from=build --chown=65532:65532 /app/.next/standalone ./
 COPY --link --from=build --chown=65532:65532 /app/.next/static ./.next/static
-COPY --link --from=build /app/public ./public
 USER 65532:65532
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s \

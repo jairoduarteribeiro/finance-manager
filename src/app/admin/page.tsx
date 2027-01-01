@@ -11,7 +11,8 @@ import {
 } from "@/modules/identity/presentation/components";
 import { IssueRecoveryCodes } from "@/modules/identity/presentation/recovery-codes";
 import { getMessages } from "@/modules/identity/presentation/messages";
-import { createAction, logoutAction, resetAction } from "../actions";
+import { createAction, resetAction } from "../actions";
+import { IdentityBoundary, LogoutButton } from "../identity-ui";
 
 function CreateAccount() {
   const { admin, common } = getMessages();
@@ -73,7 +74,7 @@ function AccountList({
   );
 }
 
-export async function AdminScreen() {
+async function AdminScreen() {
   const { admin, common } = getMessages();
   const accounts = await listAccounts();
   const session = await access();
@@ -91,9 +92,7 @@ export async function AdminScreen() {
             {admin.changePassword}
           </Link>
         </nav>
-        <form action={logoutAction}>
-          <button className="button secondary">{common.signOut}</button>
-        </form>
+        <LogoutButton />
       </Panel>
       <div className="admin-grid">
         <CreateAccount />
@@ -114,5 +113,13 @@ export async function AdminScreen() {
         />
       </section>
     </div>
+  );
+}
+
+export default function AdminPage() {
+  return (
+    <IdentityBoundary>
+      <AdminScreen />
+    </IdentityBoundary>
   );
 }

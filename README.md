@@ -113,8 +113,7 @@ docker compose --env-file .env.docker-production up --build --detach --wait
 The app listens on `127.0.0.1:3000` on the host. Set `WEB_PORT` in the same
 env file to change the host port. Use your reverse proxy or hosting platform
 to terminate HTTPS. The image supports Linux `arm64` and `amd64`. It runs the
-Next.js standalone server as a non-root user on Node.js 24 Distroless and
-serves both Next.js and public assets.
+Next.js standalone server as a non-root user on Node.js 24 Distroless.
 
 To build and run the image directly, pass the same env file to `docker run`.
 The local smoke check starts its own container and checks the home page and
