@@ -32,5 +32,11 @@ Object.defineProperty(HTMLElement.prototype, "releasePointerCapture", {
   value: () => undefined,
   configurable: true,
 });
+if (typeof document !== "undefined" && !("elementFromPoint" in document)) {
+  Object.defineProperty(document, "elementFromPoint", {
+    value: () => null,
+    configurable: true,
+  });
+}
 
 afterEach(cleanup);

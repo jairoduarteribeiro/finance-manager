@@ -1,75 +1,89 @@
-import { KeyRoundIcon, ShieldCheckIcon, SparklesIcon } from "lucide-react";
+import { InfoIcon, LifeBuoyIcon, LockIcon } from "lucide-react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import {
   access,
-  destination,
+  destinationWithReason,
   identityPaths,
   verifyMfaPath,
 } from "@/modules/identity/composition";
-import { Panel } from "@/modules/identity/presentation/components";
 import { DismissibleSuccessAlert } from "@/modules/identity/presentation/dismissible-alert";
 import { getMessages } from "@/modules/identity/presentation/messages";
-import { RecoveryCodesCard } from "@/modules/identity/presentation/recovery-codes";
+import { WorkspaceRecoverySection } from "@/modules/identity/presentation/workspace-recovery-section";
 import { Alert, AlertDescription } from "@/shared/presentation/ui/alert";
 import { Button } from "@/shared/presentation/ui/button";
-import { Separator } from "@/shared/presentation/ui/separator";
+import { verifyInlineAction } from "../actions";
 import { IdentityBoundary, LogoutButton } from "../identity-ui";
+
+export const metadata: Metadata = {
+  title: getMessages().financialWorkspace.title,
+};
 
 async function FinancialWorkspace(props: {
   searchParams: Promise<{ status?: string }>;
 }) {
   const { financialWorkspace, mfa, passwordChange } = getMessages();
   const [actor, query] = await Promise.all([access(), props.searchParams]);
-  if (
-    !actor ||
-    destination(actor, new Date()) !== identityPaths.financialWorkspace
-  )
-    redirect(identityPaths.access);
+  if (!actor) redirect(identityPaths.signIn);
+  const target = destinationWithReason(actor, new Date());
+  if (target !== identityPaths.financialWorkspace) redirect(target);
+
   const reverifyHref = verifyMfaPath(identityPaths.financialWorkspace);
+
   return (
-    <div className="grid w-full max-w-[36rem] gap-4">
+    <div className="grid w-full max-w-[44rem] gap-5">
       {query.status === "password-changed" && (
-        <DismissibleSuccessAlert message={passwordChange.changedSuccess} />
+        <DismissibleSuccessAlert
+          message={passwordChange.changedSuccess}
+          clearParam="status"
+        />
       )}
-      <Panel
-        className="w-full"
-        title={financialWorkspace.title}
-        description={financialWorkspace.greeting(actor.name)}
-      >
-        <Alert>
-          <SparklesIcon aria-hidden />
-          <AlertDescription className="mt-0">
-            {financialWorkspace.placeholderNotice}
-          </AlertDescription>
-        </Alert>
-        <Separator />
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <nav
-            className="flex flex-wrap items-center gap-2"
-            aria-label={financialWorkspace.manageAccount}
-          >
-            <Button variant="secondary" size="sm" asChild>
-              <Link href={reverifyHref}>
-                <ShieldCheckIcon aria-hidden />
-                {mfa.verify}
-              </Link>
-            </Button>
-            <Button variant="secondary" size="sm" asChild>
-              <Link href={identityPaths.changePassword}>
-                <KeyRoundIcon aria-hidden />
-                {passwordChange.title}
-              </Link>
-            </Button>
-          </nav>
-          <LogoutButton />
+      {query.status === "mfa-verified" && (
+        <DismissibleSuccessAlert
+          message={mfa.verifiedSuccess}
+          clearParam="status"
+        />
+      )}
+      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-4">
+        <div className="grid gap-1">
+          <h1 className="m-0 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+            {financialWorkspace.title}
+          </h1>
+          <p className="m-0 text-sm text-muted-foreground">
+            {financialWorkspace.greeting(actor.name)}
+          </p>
         </div>
-      </Panel>
-      <RecoveryCodesCard
+        <nav
+          className="flex flex-wrap items-center gap-2"
+          aria-label={financialWorkspace.manageAccount}
+        >
+          <Button variant="secondary" size="sm" asChild>
+            <Link href={identityPaths.changePassword}>
+              <LockIcon aria-hidden />
+              {passwordChange.title}
+            </Link>
+          </Button>
+          <LogoutButton variant="outline" size="sm" />
+        </nav>
+      </header>
+      <Alert>
+        <InfoIcon aria-hidden />
+        <AlertDescription className="mt-0">
+          {financialWorkspace.sharedScopeNotice}
+        </AlertDescription>
+      </Alert>
+      <WorkspaceRecoverySection
         headingId="workspace-recovery-codes-heading"
+        remainingCount={actor.recoveryCodeCount}
         reverifyHref={reverifyHref}
+        verifyAction={verifyInlineAction}
       />
+      <footer className="flex items-start gap-2 text-xs text-muted-foreground">
+        <LifeBuoyIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
+        <span>{financialWorkspace.helpFooter}</span>
+      </footer>
     </div>
   );
 }

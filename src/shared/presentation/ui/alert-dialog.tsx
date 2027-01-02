@@ -27,10 +27,7 @@ export function AlertDialogOverlay({
   return (
     <AlertDialogPrimitive.Overlay
       data-slot="alert-dialog-overlay"
-      className={cn(
-        "dialog-overlay fixed inset-0 z-50 bg-black/50 backdrop-blur-[1px]",
-        className,
-      )}
+      className={cn("dialog-overlay fixed inset-0 z-50 bg-overlay", className)}
       {...props}
     />
   );
@@ -91,7 +88,7 @@ export function AlertDialogTitle({
   return (
     <AlertDialogPrimitive.Title
       data-slot="alert-dialog-title"
-      className={cn("text-lg font-semibold", className)}
+      className={cn("min-w-0 text-lg font-semibold break-words", className)}
       {...props}
     />
   );

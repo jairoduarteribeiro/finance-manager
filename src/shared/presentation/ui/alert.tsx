@@ -47,6 +47,16 @@ export function AlertTitle({ className, ...props }: ComponentProps<"strong">) {
   );
 }
 
+export function AlertHeading({ className, ...props }: ComponentProps<"h3">) {
+  return (
+    <h3
+      data-slot="alert-heading"
+      className={cn("m-0 text-sm leading-snug font-semibold", className)}
+      {...props}
+    />
+  );
+}
+
 export function AlertDescription({
   className,
   ...props

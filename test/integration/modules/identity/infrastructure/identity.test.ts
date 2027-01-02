@@ -40,7 +40,10 @@ import {
   temporaryPassword,
   verifyPassword,
 } from "@/modules/identity/infrastructure/credentials";
-import { login } from "@/modules/identity/infrastructure/login";
+import {
+  login,
+  postLoginDestination,
+} from "@/modules/identity/infrastructure/login";
 import {
   completeMfa,
   enrollmentAllowed,
@@ -354,7 +357,7 @@ describe("account and session persistence", () => {
     const input = { actor: initiator.access, current: password, replacement };
     await expect(
       accountWriter.change({ ...input, current: "incorrect password" }),
-    ).resolves.toBe(false);
+    ).rejects.toThrow("invalidCurrentPassword");
     await expect(
       accountWriter.change({
         actor: initiator.access,
@@ -462,6 +465,10 @@ describe("login and protection against repeated attempts", () => {
     await expect(
       login({ username: " TestMember ", password, headers }),
     ).resolves.toEqual({ proof: null });
+    await expect(postLoginDestination(" TestMember ")).resolves.toBe(
+      "/setup-mfa",
+    );
+    await expect(postLoginDestination("unknownmember")).resolves.toBe("/");
     await expect(
       login({ username: "unknownmember", password, headers }),
     ).resolves.toBeNull();

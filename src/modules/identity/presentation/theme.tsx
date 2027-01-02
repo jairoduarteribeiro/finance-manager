@@ -52,7 +52,10 @@ export function ThemePicker() {
   );
   return (
     <div className="flex items-center gap-2 text-sm">
-      <span className="sr-only sm:not-sr-only sm:text-muted-foreground">
+      <span
+        aria-hidden="true"
+        className="text-xs text-muted-foreground sm:text-sm"
+      >
         {shell.themeLabel}
       </span>
       <Select

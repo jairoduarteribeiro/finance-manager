@@ -8,12 +8,16 @@ import {
 import {
   canIssueRecoveryCodes,
   destination,
+  destinationWithReason,
   expired,
   freshAdministrator,
   freshFactor,
   homePath,
   passwordChangeRedirect,
+  recentVerificationExpiresAt,
   safeMfaNextPath,
+  signInReason,
+  signInReasonPath,
   verifyMfaPath,
   type SessionAccess,
 } from "@/modules/identity/application/access";
@@ -161,10 +165,16 @@ describe("post-login routing", () => {
     ).toBe("/verify-mfa?next=%2Fchange-password");
     expect(
       passwordChangeRedirect({ ...admin, temporaryPasswordUntil: now }, now),
-    ).toBe("/");
+    ).toBe("/?reason=temporary-password-expired");
     expect(
       passwordChangeRedirect({ ...admin, mfaRecoveryUntil: temp }, now),
-    ).toBe("/access");
+    ).toBe("/setup-mfa");
+    expect(
+      destination(
+        { ...admin, temporaryPasswordUntil: temp, mfaVerifiedAt: null },
+        now,
+      ),
+    ).toBe("/verify-mfa");
     expect(
       passwordChangeRedirect({ ...user, twoFactorEnabled: false }, now),
     ).toBe("/setup-mfa");
@@ -198,5 +208,30 @@ describe("post-login routing", () => {
       "/verify-mfa?next=%2Fchange-password",
     );
     expect(verifyMfaPath("https://evil.example")).toBe("/verify-mfa");
+  });
+
+  it("parses sign-in reasons, includes reasons in redirects, and computes recent verification expiry", () => {
+    expect(signInReason("session-expired")).toBe("session-expired");
+    expect(signInReason("temporary-password-expired")).toBe(
+      "temporary-password-expired",
+    );
+    expect(signInReason("unknown")).toBeNull();
+    expect(signInReason(null)).toBeNull();
+    expect(signInReasonPath("session-expired")).toBe(
+      "/?reason=session-expired",
+    );
+    expect(
+      destinationWithReason({ ...admin, createdAt: before(SESSION_MAX) }, now),
+    ).toBe("/?reason=session-expired");
+    expect(
+      destinationWithReason({ ...admin, temporaryPasswordUntil: now }, now),
+    ).toBe("/?reason=temporary-password-expired");
+    expect(destinationWithReason(admin, now)).toBe("/admin");
+    expect(
+      recentVerificationExpiresAt({ ...admin, mfaVerifiedAt: null }),
+    ).toBeNull();
+    expect(recentVerificationExpiresAt(admin)).toEqual(
+      new Date(now.getTime() + ADMIN_FRESH),
+    );
   });
 });

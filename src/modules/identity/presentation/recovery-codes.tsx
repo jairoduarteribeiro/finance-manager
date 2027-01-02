@@ -1,13 +1,9 @@
 "use client";
 
-import { KeyRoundIcon, Loader2Icon } from "lucide-react";
-import { useActionState, useRef, type ReactNode } from "react";
+import { KeyRoundIcon, Loader2Icon, ShieldAlertIcon } from "lucide-react";
+import { useActionState, useRef, useState, type ReactNode } from "react";
 
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@/shared/presentation/ui/alert";
+import { Badge } from "@/shared/presentation/ui/badge";
 import { Button } from "@/shared/presentation/ui/button";
 import {
   Card,
@@ -15,62 +11,54 @@ import {
   CardHeader,
   CardTitle,
 } from "@/shared/presentation/ui/card";
-import type { FormState } from "./components";
+import type { FormAction, FormState } from "./components";
 import { ConfirmSubmitButton } from "./confirm-dialog";
-import { CopyButton, DownloadCodesButton } from "./copy-button";
+import { parseCodesResponse, postForCodes } from "./fetch-codes";
 import { FormErrorAlert } from "./form-feedback";
 import { useMessages } from "./locale";
-import { isFormErrorCode, type FormErrorCode } from "./messages";
+import { RecentVerificationDialog } from "./recent-verification";
+import { RecoveryCodesNotice } from "./recovery-codes-notice";
 
-export function parseCodesResponse(
-  data: unknown,
-  fallback: FormErrorCode,
-): FormState {
-  if (!data || typeof data !== "object") return { error: fallback };
-  if ("codes" in data && Array.isArray(data.codes)) {
-    return {
-      codes: data.codes.filter(
-        (item): item is string => typeof item === "string",
-      ),
-    };
-  }
-  if ("error" in data && isFormErrorCode(data.error))
-    return { error: data.error };
-  return { error: fallback };
-}
+export { parseCodesResponse, RecoveryCodesNotice };
 
-export function RecoveryCodesNotice(props: {
-  codes: string[];
-  accountLink?: ReactNode;
+const LOW_RECOVERY_THRESHOLD = 2;
+
+function IssueSubmitControl(props: {
+  label: string;
+  pending: boolean;
+  secondary?: boolean;
+  confirm?: { title: string; description: string; label: string };
+  onConfirm: () => void;
 }) {
   const { mfa } = useMessages();
+  if (props.confirm) {
+    return (
+      <ConfirmSubmitButton
+        label={props.label}
+        pendingLabel={mfa.generatingRecoveryCodes}
+        pending={props.pending}
+        className="w-fit"
+        confirmTitle={props.confirm.title}
+        confirmDescription={props.confirm.description}
+        confirmLabel={props.confirm.label}
+        onConfirm={props.onConfirm}
+      />
+    );
+  }
   return (
-    <div className="grid gap-4">
-      <Alert role="status">
-        <KeyRoundIcon aria-hidden />
-        <AlertDescription className="mt-0 w-full">
-          <AlertTitle>{mfa.recoveryCodes}</AlertTitle>
-          <p className="m-0 text-muted-foreground">
-            {mfa.recoveryCodesInstructions}
-          </p>
-          <ul className="code-list m-0 grid list-none grid-cols-1 gap-1.5 rounded-md border border-border bg-card p-3 sm:grid-cols-2">
-            {props.codes.map((code) => (
-              <li key={code}>
-                <code className="font-mono text-xs font-medium">{code}</code>
-              </li>
-            ))}
-          </ul>
-          <div className="flex flex-wrap gap-2">
-            <CopyButton
-              value={props.codes.join("\n")}
-              label={mfa.copyAllCodes}
-            />
-            <DownloadCodesButton codes={props.codes} />
-          </div>
-        </AlertDescription>
-      </Alert>
-      {props.accountLink}
-    </div>
+    <Button
+      variant={props.secondary ? "outline" : "default"}
+      disabled={props.pending}
+      className={props.secondary ? "w-fit" : "w-full"}
+    >
+      {props.pending && (
+        <Loader2Icon
+          className="size-4 animate-spin motion-reduce:animate-none"
+          aria-hidden
+        />
+      )}
+      {props.pending ? mfa.generatingRecoveryCodes : props.label}
+    </Button>
   );
 }
 
@@ -79,95 +67,127 @@ export function IssueRecoveryCodes(props: {
   label: string;
   description?: string;
   accountLink?: ReactNode;
+  requireAcknowledge?: boolean;
   reverifyHref?: string;
+  verifyAction?: FormAction;
   secondary?: boolean;
-  confirm?: {
-    title: string;
-    description: string;
-    label: string;
-  };
+  confirm?: { title: string; description: string; label: string };
 }) {
-  const { mfa } = useMessages();
   const formRef = useRef<HTMLFormElement>(null);
+  const [dismissed, setDismissed] = useState(false);
+  const [verifyOpen, setVerifyOpen] = useState(false);
   const [state, submit, pending] = useActionState(
     async (): Promise<FormState> => {
-      try {
-        const response = await fetch(props.url, { method: "POST" });
-        const data: unknown = await response.json();
-        return parseCodesResponse(data, "recoveryCodesFailed");
-      } catch {
-        return { error: "connectionFailed" };
-      }
+      setDismissed(false);
+      return postForCodes({ url: props.url, fallback: "recoveryCodesFailed" });
     },
     {},
   );
 
-  if (state.codes) {
+  if (state.codes && !dismissed) {
     return (
       <RecoveryCodesNotice
         codes={state.codes}
         accountLink={props.accountLink}
+        requireAcknowledge={props.requireAcknowledge}
+        onDismiss={
+          props.accountLink
+            ? undefined
+            : () => {
+                setDismissed(true);
+              }
+        }
       />
     );
   }
 
+  const openVerify = props.verifyAction
+    ? () => {
+        setVerifyOpen(true);
+      }
+    : undefined;
+
   return (
-    <form ref={formRef} action={submit} className="grid gap-3">
-      {props.description && (
-        <p className="m-0 text-sm text-muted-foreground">{props.description}</p>
-      )}
-      {state.error && (
-        <FormErrorAlert error={state.error} reverifyHref={props.reverifyHref} />
-      )}
-      {props.confirm ? (
-        <ConfirmSubmitButton
+    <>
+      <form ref={formRef} action={submit} className="grid gap-3">
+        {props.description && (
+          <p className="m-0 text-sm text-muted-foreground">
+            {props.description}
+          </p>
+        )}
+        {state.error && (
+          <FormErrorAlert
+            error={state.error}
+            reverifyHref={props.reverifyHref}
+            onReverify={openVerify}
+          />
+        )}
+        <IssueSubmitControl
           label={props.label}
-          pendingLabel={mfa.generatingRecoveryCodes}
           pending={pending}
-          confirmTitle={props.confirm.title}
-          confirmDescription={props.confirm.description}
-          confirmLabel={props.confirm.label}
+          secondary={props.secondary}
+          confirm={props.confirm}
           onConfirm={() => {
             formRef.current?.requestSubmit();
           }}
         />
-      ) : (
-        <Button
-          variant={props.secondary ? "outline" : "default"}
-          disabled={pending}
-        >
-          {pending && (
-            <Loader2Icon className="size-4 animate-spin" aria-hidden />
-          )}
-          {pending ? mfa.generatingRecoveryCodes : props.label}
-        </Button>
+      </form>
+      {props.verifyAction && (
+        <RecentVerificationDialog
+          open={verifyOpen}
+          onOpenChange={setVerifyOpen}
+          action={props.verifyAction}
+          onVerified={() => {
+            formRef.current?.requestSubmit();
+          }}
+        />
       )}
-    </form>
+    </>
   );
 }
 
 export function RecoveryCodesCard(props: {
   headingId: string;
   reverifyHref?: string;
+  verifyAction?: FormAction;
+  remainingCount?: number;
 }) {
   const { mfa } = useMessages();
+  const isLow =
+    props.remainingCount !== undefined &&
+    props.remainingCount <= LOW_RECOVERY_THRESHOLD;
+
   return (
     <Card aria-labelledby={props.headingId}>
       <CardHeader>
-        <CardTitle
-          id={props.headingId}
-          className="flex items-center gap-2 text-xl sm:text-2xl"
-        >
-          <KeyRoundIcon className="size-5 text-muted-foreground" aria-hidden />
-          {mfa.recoveryCodesTitle}
-        </CardTitle>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle id={props.headingId} className="flex items-center gap-2">
+            <KeyRoundIcon
+              className="size-5 text-muted-foreground"
+              aria-hidden
+            />
+            {mfa.recoveryCodesTitle}
+          </CardTitle>
+          {props.remainingCount !== undefined && (
+            <Badge variant={isLow ? "warning" : "success"}>
+              {isLow && <ShieldAlertIcon aria-hidden />}
+              {mfa.recoveryCodesCountActive(props.remainingCount)}
+            </Badge>
+          )}
+        </div>
       </CardHeader>
       <CardContent>
+        {isLow && (
+          <p className="m-0 text-sm text-warning">
+            {mfa.recoveryCodesLowWarning}
+          </p>
+        )}
         <IssueRecoveryCodes
           url="/api/mfa/recovery-codes"
           label={mfa.regenerateRecoveryCodes}
           description={mfa.recoveryCodesDescription}
           reverifyHref={props.reverifyHref}
+          verifyAction={props.verifyAction}
           secondary
           confirm={{
             title: mfa.regenerateConfirmTitle,

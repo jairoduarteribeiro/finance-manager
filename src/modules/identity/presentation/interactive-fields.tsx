@@ -1,164 +1,179 @@
 "use client";
 
-import {
-  CheckCircle2Icon,
-  CircleIcon,
-  LockIcon,
-  XCircleIcon,
-} from "lucide-react";
 import { useId, useState } from "react";
 
-import { cn } from "@/shared/presentation/lib/utils";
 import { Label } from "@/shared/presentation/ui/label";
-import { Separator } from "@/shared/presentation/ui/separator";
 import {
   evaluatePassword,
   MAX_PASSWORD,
   MIN_PASSWORD,
 } from "../application/rules";
+import { CheckRow } from "./check-row";
+import {
+  mergeDescribedBy,
+  useFieldError,
+  useFormContextState,
+} from "./form-error";
 import { useMessages } from "./locale";
 import { PasswordInput } from "./password-input";
 
-export function CheckRow(props: {
-  met: boolean;
-  label: string;
-  tone?: "required" | "optional" | "error";
-}) {
-  const tone = props.tone ?? "required";
-  let Icon = CircleIcon;
-  let colorClass = "text-muted-foreground";
-  if (props.met) {
-    Icon = CheckCircle2Icon;
-    colorClass =
-      tone === "optional" ? "text-accent-foreground" : "text-success";
-  } else if (tone === "error") {
-    Icon = XCircleIcon;
-    colorClass = "text-destructive";
-  }
+const MAX_WARNING_BUFFER = 16;
 
-  return (
-    <li className={cn("flex items-center gap-2 text-xs", colorClass)}>
-      <Icon className="size-3.5 shrink-0" aria-hidden />
-      <span>{props.label}</span>
-    </li>
-  );
+function buildLiveAnnouncement(
+  status: ReturnType<typeof evaluatePassword>,
+  confirmation: string,
+) {
+  return { status, confirmation };
 }
 
-function PasswordChecklist(props: {
-  password: string;
-  confirmation: string;
-  id: string;
+function PasswordInputGroup(props: {
+  name: string;
+  label: string;
+  placeholder: string;
+  autoComplete: string;
+  value: string;
+  hint?: string;
+  onChange: (value: string) => void;
+  children?: React.ReactNode;
 }) {
-  const { passwordChange } = useMessages();
-  const status = evaluatePassword(props.password, props.confirmation);
+  const id = useId();
+  const hintId = props.hint ? `${id}-hint` : undefined;
+  const fieldError = useFieldError(props.name);
+  const { onFieldChange } = useFormContextState();
 
   return (
-    <div
-      id={props.id}
-      className="grid gap-2.5 rounded-lg border border-border bg-secondary/40 p-3"
-    >
-      <div className="grid gap-1.5">
-        <span className="text-xs font-semibold text-foreground">
-          {passwordChange.requirementsTitle}
-        </span>
-        <ul className="m-0 grid list-none gap-1 p-0">
-          <CheckRow
-            met={status.hasMinLength}
-            label={passwordChange.minLength(status.length, MIN_PASSWORD)}
-          />
-          <CheckRow
-            met={status.withinMaxLength}
-            tone={status.withinMaxLength ? "required" : "error"}
-            label={passwordChange.maxLength(MAX_PASSWORD)}
-          />
-          <CheckRow met={status.matches} label={passwordChange.matches} />
-        </ul>
-      </div>
-      <Separator />
-      <div className="grid gap-1.5">
-        <span className="text-xs font-semibold text-muted-foreground">
-          {passwordChange.optionalTipsTitle}
-        </span>
-        <ul className="m-0 grid list-none grid-cols-2 gap-1 p-0">
-          <CheckRow
-            met={status.hasUppercase}
-            tone="optional"
-            label={passwordChange.uppercase}
-          />
-          <CheckRow
-            met={status.hasLowercase}
-            tone="optional"
-            label={passwordChange.lowercase}
-          />
-          <CheckRow
-            met={status.hasDigit}
-            tone="optional"
-            label={passwordChange.digit}
-          />
-          <CheckRow
-            met={status.hasSymbol}
-            tone="optional"
-            label={passwordChange.symbol}
-          />
-        </ul>
-      </div>
+    <div className="grid gap-1.5">
+      <Label htmlFor={id}>{props.label}</Label>
+      <PasswordInput
+        id={id}
+        name={props.name}
+        fieldLabel={props.label}
+        required
+        autoComplete={props.autoComplete}
+        placeholder={props.placeholder}
+        value={props.value}
+        onChange={(event) => {
+          props.onChange(event.target.value);
+          onFieldChange?.();
+        }}
+        aria-invalid={fieldError.invalid || undefined}
+        aria-describedby={mergeDescribedBy(hintId, fieldError.errorId)}
+      />
+      {props.hint && (
+        <small
+          id={hintId}
+          className="text-xs font-normal text-muted-foreground"
+        >
+          {props.hint}
+        </small>
+      )}
+      {props.children}
     </div>
   );
 }
 
-export function PasswordChangeFields() {
+function LengthStatusList(props: {
+  status: ReturnType<typeof evaluatePassword>;
+}) {
   const { passwordChange } = useMessages();
-  const replacementId = useId();
-  const confirmationId = useId();
-  const checklistId = useId();
+  const showMaxRow = props.status.length > MAX_PASSWORD - MAX_WARNING_BUFFER;
+  const maxLabel = props.status.withinMaxLength
+    ? passwordChange.maxLengthNear(props.status.length, MAX_PASSWORD)
+    : passwordChange.maxLengthExceeded(props.status.length, MAX_PASSWORD);
+
+  return (
+    <ul className="m-0 grid list-none gap-1 p-0">
+      <CheckRow
+        met={props.status.hasMinLength}
+        label={passwordChange.minLength(props.status.length, MIN_PASSWORD)}
+      />
+      {showMaxRow && (
+        <CheckRow
+          met={props.status.withinMaxLength}
+          tone={props.status.withinMaxLength ? "required" : "error"}
+          label={maxLabel}
+        />
+      )}
+    </ul>
+  );
+}
+
+function passwordLiveText(
+  status: ReturnType<typeof evaluatePassword>,
+  confirmation: string,
+  copy: ReturnType<typeof useMessages>["passwordChange"],
+) {
+  const parts: string[] = [];
+  if (!status.withinMaxLength) {
+    parts.push(copy.maxLengthExceeded(status.length, MAX_PASSWORD));
+  } else if (status.hasMinLength) {
+    parts.push(copy.minLength(MIN_PASSWORD, MIN_PASSWORD));
+  }
+  if (confirmation.length > 0) {
+    parts.push(status.matches ? copy.matches : copy.mismatch);
+  }
+  return parts.join(". ");
+}
+
+export function PasswordChangeFields(props: {
+  includeCurrentPassword?: boolean;
+}) {
+  const { common, passwordChange } = useMessages();
+  const [currentPassword, setCurrentPassword] = useState("");
   const [replacement, setReplacement] = useState("");
   const [confirmation, setConfirmation] = useState("");
+  const { status } = buildLiveAnnouncement(
+    evaluatePassword(replacement, confirmation),
+    confirmation,
+  );
+  const hasMismatch = confirmation.length > 0 && !status.matches;
 
   return (
     <>
-      <div className="grid gap-1.5">
-        <Label htmlFor={replacementId}>
-          <LockIcon className="size-3.5 text-muted-foreground" aria-hidden />
-          {passwordChange.replacement}
-        </Label>
-        <PasswordInput
-          id={replacementId}
-          name="replacement"
-          required
-          autoComplete="new-password"
-          placeholder={passwordChange.replacementPlaceholder}
-          value={replacement}
-          onChange={(event) => {
-            setReplacement(event.target.value);
-          }}
-          aria-describedby={checklistId}
+      {props.includeCurrentPassword && (
+        <PasswordInputGroup
+          name="password"
+          label={common.currentPassword}
+          autoComplete="current-password"
+          placeholder={common.currentPasswordPlaceholder}
+          value={currentPassword}
+          onChange={setCurrentPassword}
         />
-        <small className="text-xs font-normal text-muted-foreground">
-          {passwordChange.replacementHint}
-        </small>
-      </div>
-      <PasswordChecklist
-        id={checklistId}
-        password={replacement}
-        confirmation={confirmation}
-      />
-      <div className="grid gap-1.5">
-        <Label htmlFor={confirmationId}>
-          <LockIcon className="size-3.5 text-muted-foreground" aria-hidden />
-          {passwordChange.confirmation}
-        </Label>
-        <PasswordInput
-          id={confirmationId}
-          name="confirmation"
-          required
-          autoComplete="new-password"
-          placeholder={passwordChange.confirmationPlaceholder}
-          value={confirmation}
-          onChange={(event) => {
-            setConfirmation(event.target.value);
-          }}
-        />
-      </div>
+      )}
+      <PasswordInputGroup
+        name="replacement"
+        label={passwordChange.replacement}
+        autoComplete="new-password"
+        placeholder={passwordChange.replacementPlaceholder}
+        hint={passwordChange.replacementHint}
+        value={replacement}
+        onChange={setReplacement}
+      >
+        <LengthStatusList status={status} />
+      </PasswordInputGroup>
+      <PasswordInputGroup
+        name="confirmation"
+        label={passwordChange.confirmation}
+        autoComplete="new-password"
+        placeholder={passwordChange.confirmationPlaceholder}
+        value={confirmation}
+        onChange={setConfirmation}
+      >
+        {confirmation.length > 0 && (
+          <ul className="m-0 grid list-none gap-1 p-0">
+            <CheckRow
+              met={status.matches}
+              tone={hasMismatch ? "error" : "required"}
+              label={
+                hasMismatch ? passwordChange.mismatch : passwordChange.matches
+              }
+            />
+          </ul>
+        )}
+      </PasswordInputGroup>
+      <span className="sr-only" aria-live="polite" aria-atomic="true">
+        {passwordLiveText(status, confirmation, passwordChange)}
+      </span>
     </>
   );
 }

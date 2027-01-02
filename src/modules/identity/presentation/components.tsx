@@ -1,23 +1,27 @@
 "use client";
 
-import { Loader2Icon, LockIcon, UserIcon } from "lucide-react";
-import { useActionState, useId, type ReactNode } from "react";
+import { Loader2Icon } from "lucide-react";
+import {
+  useActionState,
+  useId,
+  useState,
+  type ReactNode,
+  type SubmitEvent,
+} from "react";
 
 import { Button } from "@/shared/presentation/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/shared/presentation/ui/card";
-import { Input } from "@/shared/presentation/ui/input";
-import { Label } from "@/shared/presentation/ui/label";
+import { Field, LoginFields } from "./fields";
+import { FormErrorProvider } from "./form-error";
 import { FormErrorAlert, TemporaryPasswordNotice } from "./form-feedback";
+import {
+  resolveVisibleError,
+  runFormAction,
+  validateRequiredFields,
+} from "./form-submit";
 import { useMessages } from "./locale";
 import type { FormErrorCode } from "./messages";
-import { OtpField } from "./otp-field";
-import { PasswordInput } from "./password-input";
+
+export { Field, LoginFields };
 
 export type FormState = {
   error?: FormErrorCode;
@@ -25,7 +29,13 @@ export type FormState = {
   codes?: string[];
   qr?: string;
   setupKey?: string;
+  totpUri?: string;
   values?: Record<string, string>;
+  verified?: boolean;
+  verifiedUntil?: string;
+  createdAccount?: { name: string; username: string };
+  resetKind?: "password" | "mfa";
+  submitCount?: number;
 };
 
 export type FormAction = (
@@ -33,137 +43,127 @@ export type FormAction = (
   data: FormData,
 ) => Promise<FormState>;
 
-export function Panel(props: {
-  title: string;
-  description?: string;
-  className?: string;
-  children: ReactNode;
+function SubmitButton(props: {
+  label: string;
+  busyLabel: string;
+  pending: boolean;
+  secondary?: boolean;
 }) {
-  const titleId = useId();
   return (
-    <Card
-      aria-labelledby={titleId}
-      className={props.className ?? "w-full max-w-[29rem]"}
-    >
-      <CardHeader>
-        <CardTitle id={titleId}>{props.title}</CardTitle>
-        {props.description && (
-          <CardDescription>{props.description}</CardDescription>
+    <>
+      <Button
+        variant={props.secondary ? "outline" : "default"}
+        type="submit"
+        aria-disabled={props.pending}
+        className="w-full"
+      >
+        {props.pending && (
+          <Loader2Icon
+            className="size-4 animate-spin motion-reduce:animate-none"
+            aria-hidden
+          />
         )}
-      </CardHeader>
-      <CardContent>{props.children}</CardContent>
-    </Card>
+        {props.pending ? props.busyLabel : props.label}
+      </Button>
+      <span className="sr-only" role="status" aria-live="polite">
+        {props.pending ? props.busyLabel : ""}
+      </span>
+    </>
   );
 }
 
-export function Field(props: {
-  label: string;
-  name: string;
-  autoComplete?: string;
-  type?: string;
-  hint?: string;
-  placeholder?: string;
-  defaultValue?: string;
-  icon?: ReactNode;
-}) {
-  const id = useId();
-  const isPassword = props.type === "password";
-  const shared = {
-    id,
-    required: true,
-    name: props.name,
-    autoComplete: props.autoComplete,
-    placeholder: props.placeholder,
-    defaultValue: props.defaultValue,
-    "aria-describedby": props.hint ? `${id}-hint` : undefined,
-  };
-
-  return (
-    <div className="grid gap-1.5">
-      <Label htmlFor={id}>
-        {props.icon}
-        {props.label}
-      </Label>
-      {isPassword ? (
-        <PasswordInput {...shared} />
-      ) : (
-        <Input
-          {...shared}
-          type={props.type ?? "text"}
-          inputMode={
-            props.autoComplete === "one-time-code" ? "numeric" : undefined
-          }
-        />
-      )}
-      {props.hint && (
-        <small
-          id={`${id}-hint`}
-          className="text-xs font-normal text-muted-foreground"
-        >
-          {props.hint}
-        </small>
-      )}
-    </div>
+function useIdentitySubmit(action: FormAction) {
+  const [hiddenCount, setHiddenCount] = useState<number | null>(null);
+  const [clientError, setClientError] = useState<FormErrorCode>();
+  const [clientCount, setClientCount] = useState(0);
+  const [state, submit, pending] = useActionState(
+    (prev: FormState, data: FormData) => runFormAction(action, prev, data),
+    {},
   );
+  const activeError = resolveVisibleError({
+    clientError,
+    serverError: state.error,
+    hiddenCount,
+    submitCount: state.submitCount,
+  });
+  const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
+    if (pending) {
+      event.preventDefault();
+      return;
+    }
+    const validationError = validateRequiredFields(event.currentTarget);
+    if (validationError) {
+      event.preventDefault();
+      setClientError(validationError);
+      setClientCount((count) => count + 1);
+      return;
+    }
+    setClientError(undefined);
+    setHiddenCount(null);
+  };
+  const onFieldChange = () => {
+    setClientError(undefined);
+    if (state.error && state.submitCount !== undefined) {
+      setHiddenCount(state.submitCount);
+    }
+  };
+  return {
+    state,
+    submit,
+    pending,
+    activeError,
+    focusSignal: clientError ? clientCount : state.submitCount,
+    handleSubmit,
+    onFieldChange,
+  };
 }
 
 export function IdentityForm(props: {
   action: FormAction;
   children: ReactNode;
   label: string;
+  pendingLabel?: string;
   secondary?: boolean;
   reverifyHref?: string;
+  onReverify?: () => void;
 }) {
   const { common } = useMessages();
-  const [state, submit, pending] = useActionState(props.action, {});
+  const errorId = useId();
+  const form = useIdentitySubmit(props.action);
   return (
-    <form className="grid gap-4" action={submit}>
-      {props.children}
-      {state.error && (
-        <FormErrorAlert error={state.error} reverifyHref={props.reverifyHref} />
-      )}
-      {state.password && <TemporaryPasswordNotice password={state.password} />}
-      <Button
-        variant={props.secondary ? "outline" : "default"}
-        type="submit"
-        disabled={pending}
-        className="w-full"
+    <form
+      noValidate
+      aria-busy={form.pending || undefined}
+      className="grid gap-4"
+      action={form.submit}
+      onSubmit={form.handleSubmit}
+    >
+      <FormErrorProvider
+        error={form.activeError}
+        errorId={errorId}
+        values={form.state.values}
+        onFieldChange={form.onFieldChange}
       >
-        {pending && <Loader2Icon className="size-4 animate-spin" aria-hidden />}
-        {pending ? common.pending : props.label}
-      </Button>
+        {props.children}
+      </FormErrorProvider>
+      {form.activeError && (
+        <FormErrorAlert
+          id={errorId}
+          focusSignal={form.focusSignal}
+          error={form.activeError}
+          reverifyHref={props.reverifyHref}
+          onReverify={props.onReverify}
+        />
+      )}
+      {form.state.password && (
+        <TemporaryPasswordNotice password={form.state.password} />
+      )}
+      <SubmitButton
+        label={props.label}
+        busyLabel={props.pendingLabel ?? common.pending}
+        pending={form.pending}
+        secondary={props.secondary}
+      />
     </form>
   );
-}
-
-export function LoginFields(props: { defaultUsername?: string }) {
-  const { common } = useMessages();
-  return (
-    <>
-      <Field
-        label={common.username}
-        name="username"
-        autoComplete="username"
-        placeholder={common.usernamePlaceholder}
-        defaultValue={props.defaultUsername}
-        icon={
-          <UserIcon className="size-3.5 text-muted-foreground" aria-hidden />
-        }
-      />
-      <Field
-        label={common.password}
-        name="password"
-        type="password"
-        autoComplete="current-password"
-        placeholder={common.passwordPlaceholder}
-        icon={
-          <LockIcon className="size-3.5 text-muted-foreground" aria-hidden />
-        }
-      />
-    </>
-  );
-}
-
-export function CodeField() {
-  return <OtpField />;
 }

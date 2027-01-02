@@ -110,6 +110,7 @@ describe("Next MFA enrollment", () => {
     });
     const data = await beginMfa(password);
     expect(data.setupKey).toBe("FIXTURE");
+    expect(data.totpUri).toBe("otpauth://totp/Test?secret=FIXTURE");
     expect(data.qr).toMatch(/^data:image\/png;base64,/);
     expect(mocks.withMfaLock).toHaveBeenCalledWith(
       actor.userId,
@@ -138,7 +139,7 @@ describe("Next MFA enrollment", () => {
     mocks.enrollmentAllowed.mockResolvedValueOnce(false);
     await expect(beginMfa(password)).rejects.toThrow("mfaSetupUnavailable");
     mocks.attempt.mockResolvedValueOnce(false);
-    await expect(beginMfa(password)).rejects.toThrow("signInFailed");
+    await expect(beginMfa(password)).rejects.toThrow("tryAgainLater");
     expect(mocks.enable).not.toHaveBeenCalled();
   });
 
@@ -223,7 +224,7 @@ describe("Next MFA verification", () => {
     });
     await expect(verifyMfa(code, false)).rejects.toThrow("mfaSetupUnavailable");
     mocks.attempt.mockResolvedValueOnce(false);
-    await expect(verifyMfa(code, false)).rejects.toThrow("signInFailed");
+    await expect(verifyMfa(code, false)).rejects.toThrow("tryAgainLater");
     mocks.withMfaLock.mockResolvedValueOnce({ acquired: false } as never);
     await expect(verifyMfa(code, false)).rejects.toThrow("tryAgainLater");
     expect(mocks.verify).not.toHaveBeenCalled();

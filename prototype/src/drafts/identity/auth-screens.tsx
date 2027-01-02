@@ -1,26 +1,30 @@
 import {
+  AlertTriangleIcon,
   ArrowLeftIcon,
   ArrowRightIcon,
   KeyRoundIcon,
   LifeBuoyIcon,
-  ShieldCheckIcon,
 } from "lucide-react";
 
 import {
-  CodeField,
   Field,
   IdentityForm,
   LoginFields,
-  Panel,
   type FormState,
 } from "../../../../src/modules/identity/presentation/components";
 import { PasswordChangeFields } from "../../../../src/modules/identity/presentation/interactive-fields";
 import { getMessages } from "../../../../src/modules/identity/presentation/messages";
+import { OtpField } from "../../../../src/modules/identity/presentation/otp-field";
+import { Panel } from "../../../../src/modules/identity/presentation/panel";
 import { RecoveryCodesNotice } from "../../../../src/modules/identity/presentation/recovery-codes";
 import {
   MfaConfirmForm,
   SetupMfa,
 } from "../../../../src/modules/identity/presentation/setup-mfa";
+import {
+  Alert,
+  AlertDescription,
+} from "../../../../src/shared/presentation/ui/alert";
 import { Button } from "../../../../src/shared/presentation/ui/button";
 import { Separator } from "../../../../src/shared/presentation/ui/separator";
 
@@ -52,16 +56,16 @@ export function SignIn() {
       </IdentityForm>
       <Separator />
       <div className="grid gap-3 text-sm">
-        <p className="m-0 flex items-center gap-2 text-muted-foreground">
-          <LifeBuoyIcon className="size-4 shrink-0" aria-hidden />
-          {signIn.help}
+        <p className="m-0 flex items-start gap-2 text-muted-foreground">
+          <LifeBuoyIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <span>{signIn.help}</span>
         </p>
-        <Button variant="outline" asChild className="w-full">
-          <a href="#recover">
-            <ShieldCheckIcon aria-hidden />
-            {signIn.recover}
-          </a>
-        </Button>
+        <div className="flex flex-wrap items-baseline gap-x-1.5 text-muted-foreground">
+          <span>{signIn.recoverPrompt}</span>
+          <Button variant="link" asChild className="h-auto min-h-0 p-0 text-sm">
+            <a href="#recover">{signIn.recover}</a>
+          </Button>
+        </div>
       </div>
     </Panel>
   );
@@ -69,7 +73,20 @@ export function SignIn() {
 
 export function RecoverAccess() {
   return (
-    <Panel title={recovery.title} description={recovery.description}>
+    <Panel
+      className="w-full max-w-[31rem]"
+      title={recovery.title}
+      description={recovery.description}
+    >
+      <p className="m-0 text-xs font-medium text-muted-foreground">
+        {recovery.stepBadge}
+      </p>
+      <Alert variant="warning">
+        <AlertTriangleIcon aria-hidden />
+        <AlertDescription className="mt-0">
+          {recovery.consequenceWarning}
+        </AlertDescription>
+      </Alert>
       <IdentityForm action={demo} label={recovery.submit}>
         <LoginFields />
         <Field
@@ -77,15 +94,15 @@ export function RecoverAccess() {
           name="code"
           autoComplete="off"
           placeholder={recovery.codePlaceholder}
-          icon={
-            <KeyRoundIcon
-              className="size-3.5 text-muted-foreground"
-              aria-hidden
-            />
-          }
+          hint={recovery.codeHint}
+          inputClassName="font-mono tracking-wide"
         />
       </IdentityForm>
       <Separator />
+      <p className="m-0 flex items-start gap-2 text-xs text-muted-foreground">
+        <LifeBuoyIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
+        <span>{recovery.adminFallback}</span>
+      </p>
       <Button variant="outline" asChild className="w-full">
         <a href="#default">
           <ArrowLeftIcon aria-hidden />
@@ -110,18 +127,23 @@ export function Password() {
 }
 
 export function Enroll() {
-  return (
-    <Panel title={mfa.setupTitle} description={mfa.setupDescription}>
-      <SetupMfa begin={demo} finish={demo} />
-    </Panel>
-  );
+  return <SetupMfa withCard begin={demo} finish={demo} />;
 }
 
 export function EnrollQr() {
   return (
-    <Panel title={mfa.setupTitle} description={mfa.setupDescription}>
+    <Panel
+      className="w-full max-w-[32rem]"
+      title={mfa.setupStepPairTitle}
+      description={mfa.setupStepPairDescription}
+    >
       <MfaConfirmForm
-        setup={{ qr: SAMPLE_QR, setupKey: "JBSWY3DPEHPK3PXP" }}
+        setup={{
+          qr: SAMPLE_QR,
+          setupKey: "JBSWY3DPEHPK3PXP",
+          totpUri:
+            "otpauth://totp/Finance%20Manager:alex?secret=JBSWY3DPEHPK3PXP",
+        }}
         done={{}}
         submit={noop}
         pending={false}
@@ -132,9 +154,14 @@ export function EnrollQr() {
 
 export function EnrollCodes() {
   return (
-    <Panel title={mfa.setupTitle} description={mfa.setupDescription}>
+    <Panel
+      className="w-full max-w-[32rem]"
+      title={mfa.setupStepCodesTitle}
+      description={mfa.setupStepCodesDescription}
+    >
       <RecoveryCodesNotice
         codes={SAMPLE_CODES}
+        requireAcknowledge
         accountLink={
           <Button asChild className="w-full">
             <a href="#workspace">
@@ -151,17 +178,24 @@ export function EnrollCodes() {
 export function VerifyMfa() {
   return (
     <Panel title={mfa.title} description={mfa.description}>
-      <IdentityForm action={demo} label={mfa.submit}>
-        <CodeField />
+      <IdentityForm
+        action={demo}
+        label={mfa.submit}
+        pendingLabel={mfa.verifying}
+      >
+        <OtpField autoFocus />
       </IdentityForm>
       <Separator />
       <div className="grid gap-2">
-        <Button variant="secondary" asChild className="w-full">
-          <a href="#recover">
-            <KeyRoundIcon aria-hidden />
-            {mfa.useRecoveryCode}
-          </a>
-        </Button>
+        <div className="grid gap-1 text-center text-xs text-muted-foreground">
+          <Button variant="ghost" size="sm" asChild className="w-full">
+            <a href="#recover">
+              <KeyRoundIcon aria-hidden />
+              {mfa.useRecoveryCode}
+            </a>
+          </Button>
+          <span>{mfa.useRecoveryCodeWarning}</span>
+        </div>
         <Button variant="outline" asChild className="w-full">
           <a href="#default">
             <ArrowLeftIcon aria-hidden />

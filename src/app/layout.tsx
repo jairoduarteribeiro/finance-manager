@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { WalletIcon } from "lucide-react";
 
+import { BrandLink } from "@/modules/identity/presentation/brand-link";
 import { LocaleProvider } from "@/modules/identity/presentation/locale";
 import {
   defaultLocale,
@@ -11,7 +10,10 @@ import { ThemePicker } from "@/modules/identity/presentation/theme";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Finance Manager",
+  title: {
+    default: "Finance Manager",
+    template: "%s — Finance Manager",
+  },
   description: getMessages(defaultLocale).shell.description,
   robots: { index: false, follow: false },
 };
@@ -30,31 +32,21 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: initialTheme }} />
       </head>
-      <body className="min-h-screen bg-background text-foreground antialiased">
+      <body className="flex min-h-screen flex-col bg-background text-foreground antialiased">
         <LocaleProvider locale={defaultLocale}>
           <a className="skip" href="#content">
             {shell.skipToContent}
           </a>
-          <header className="flex items-center justify-between gap-4 border-b border-border bg-card px-[clamp(1rem,5vw,4rem)] py-3.5">
-            <Link
-              className="inline-flex items-center gap-2.5 font-semibold tracking-tight text-foreground no-underline"
-              href="/access"
-              prefetch={false}
-            >
-              <span
-                aria-hidden="true"
-                className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground shadow-xs"
-              >
-                <WalletIcon className="size-4" />
-              </span>
-              <span>Finance Manager</span>
-            </Link>
-            <ThemePicker />
+          <header className="border-b border-border bg-card">
+            <div className="mx-auto flex w-full max-w-[65rem] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2 sm:px-6">
+              <BrandLink />
+              <ThemePicker />
+            </div>
           </header>
           <main
             id="content"
             tabIndex={-1}
-            className="grid justify-items-center px-4 py-[clamp(2rem,7vw,5rem)]"
+            className="mx-auto flex w-full max-w-[65rem] flex-1 flex-col items-center px-4 py-6 sm:px-6 sm:py-8"
           >
             {children}
           </main>

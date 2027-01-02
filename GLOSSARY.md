@@ -63,10 +63,28 @@ sign-in.
 
 An additional verification required for **Administrator** and **User** accounts.
 
+**Recent Verification**
+
+A confirmation of the **Second Factor** completed within the last 5 minutes,
+required before sensitive operations such as creating an **Account**,
+performing a **Password Reset** or **Second Factor Reset**, completing a
+voluntary **Password Change**, or regenerating **Recovery Codes**.
+
+_Avoid_ fresh admin, step-up.
+
 **Recovery Code**
 
-A single-use code an account holder can use to regain access to their
-**Account** after losing access to their **Second Factor**.
+A single-use code an account holder can use in **Second Factor Recovery** to
+regain access to their **Account** after losing access to their **Second
+Factor**.
+
+**Second Factor Recovery**
+
+A self-service operation in which an account holder redeems a **Recovery Code**
+with their password to remove their previous **Second Factor**, end previous
+sessions, and enroll a new **Second Factor** within 15 minutes.
+
+_Avoid_ access recovery.
 
 **Second Factor Reset**
 

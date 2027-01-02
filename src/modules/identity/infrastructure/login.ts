@@ -1,9 +1,35 @@
 import { database } from "@/shared/infrastructure/database";
 
+import { destinationWithReason, identityPaths } from "../application/access";
 import { normalizePassword, validPassword } from "../domain/policy";
 import { auth, withCredentialVersion } from "./auth";
 import { attempt, clearAttempts, recordFailure } from "./attempts";
 import { signChallenge } from "./mfa";
+
+export async function postLoginDestination(username: string) {
+  const now = new Date();
+  const user = await database().user.findUnique({
+    where: { username: username.trim().toLowerCase() },
+  });
+  if (!user) return identityPaths.signIn;
+  return destinationWithReason(
+    {
+      sessionId: "",
+      userId: user.id,
+      credentialVersion: user.credentialVersion,
+      name: user.name,
+      accessProfile: user.accessProfile === "admin" ? "admin" : "user",
+      createdAt: now,
+      lastActivityAt: now,
+      temporaryPasswordUntil: user.temporaryPasswordUntil,
+      twoFactorEnabled: user.twoFactorEnabled,
+      mfaVerifiedAt: null,
+      mfaRecoveryUntil: null,
+      recoveryCodeCount: 0,
+    },
+    now,
+  );
+}
 
 export async function login(input: {
   username: string;
