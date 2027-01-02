@@ -112,6 +112,19 @@ function InlineVerifyModal(props: {
   );
 }
 
+async function executeReset(
+  action: FormAction,
+  accountId: string,
+): Promise<{ password?: string; error?: FormErrorCode }> {
+  const data = new FormData();
+  data.set("userId", accountId);
+  try {
+    return await action({}, data);
+  } catch {
+    return { error: "connectionFailed" };
+  }
+}
+
 export function AccountRowActions(props: {
   accountId: string;
   accountName: string;
@@ -121,6 +134,8 @@ export function AccountRowActions(props: {
   resetMfaAction: FormAction;
   reverifyHref?: string;
   verifyAction?: FormAction;
+  onResetIssued?: (accountId: string) => void;
+  onResetDismissed?: (accountId: string) => void;
 }) {
   const { admin } = useMessages();
   const [activeReset, setActiveReset] = useState<ActiveReset | null>(null);
@@ -130,23 +145,19 @@ export function AccountRowActions(props: {
   const [retryKind, setRetryKind] = useState<ResetKind | null>(null);
   const runReset = async (kind: ResetKind) => {
     setPendingKind(kind);
+    setActiveReset(null);
     setError(undefined);
-    const data = new FormData();
-    data.set("userId", props.accountId);
     const action = kind === "mfa" ? props.resetMfaAction : props.resetAction;
-    try {
-      const result = await action({}, data);
-      if (result.password) {
-        setActiveReset({ kind, password: result.password });
-        return;
-      }
-      if (result.error) setError(result.error);
-      if (result.error === "secondFactorRequired" && props.verifyAction)
-        setRetryKind(kind);
-    } catch {
-      setError("connectionFailed");
-    } finally {
-      setPendingKind(null);
+    const result = await executeReset(action, props.accountId);
+    setPendingKind(null);
+    if (result.password) {
+      setActiveReset({ kind, password: result.password });
+      props.onResetIssued?.(props.accountId);
+      return;
+    }
+    if (result.error) setError(result.error);
+    if (result.error === "secondFactorRequired" && props.verifyAction) {
+      setRetryKind(kind);
     }
   };
   return (
@@ -176,6 +187,7 @@ export function AccountRowActions(props: {
         }
         onDismiss={() => {
           setActiveReset(null);
+          props.onResetDismissed?.(props.accountId);
         }}
       />
       <InlineVerifyModal

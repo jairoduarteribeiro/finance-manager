@@ -1,7 +1,6 @@
 "use client";
 
 import { WalletIcon } from "lucide-react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const STATIC_BRAND_PATHS = new Set<string>([
@@ -46,12 +45,11 @@ export function BrandLink() {
   }
 
   return (
-    <Link
+    <a
       className="-mx-2 inline-flex min-h-11 items-center gap-2.5 rounded-md px-2 font-semibold tracking-tight text-foreground no-underline transition-colors hover:bg-secondary active:bg-secondary/80"
       href="/access"
-      prefetch={false}
     >
       <BrandMark />
-    </Link>
+    </a>
   );
 }

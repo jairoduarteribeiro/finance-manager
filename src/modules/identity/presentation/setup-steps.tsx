@@ -1,10 +1,17 @@
 "use client";
 
 import { CheckCircle2Icon, ClockIcon, Loader2Icon } from "lucide-react";
-import { useId, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 
 import { Alert, AlertDescription } from "@/shared/presentation/ui/alert";
 import { Button } from "@/shared/presentation/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/shared/presentation/ui/card";
 import { Field, type FormState } from "./components";
 import { FormErrorProvider } from "./form-error";
 import { FormErrorAlert } from "./form-feedback";
@@ -128,6 +135,32 @@ export function DeadlineAlert(props: { iso: string }) {
         </span>
       </AlertDescription>
     </Alert>
+  );
+}
+
+export function SetupCard(props: {
+  view: SetupView;
+  title: string;
+  description: string;
+  step: number;
+  children: ReactNode;
+}) {
+  const titleId = useId();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => headingRef.current?.focus(), [props.view]);
+  return (
+    <Card aria-labelledby={titleId} className="w-full max-w-[32rem]">
+      <CardHeader className="gap-3">
+        {props.view !== "done" && <StepIndicator currentStep={props.step} />}
+        <div className="grid gap-1.5">
+          <CardTitle as="h1" id={titleId} ref={headingRef} tabIndex={-1}>
+            {props.title}
+          </CardTitle>
+          <CardDescription>{props.description}</CardDescription>
+        </div>
+      </CardHeader>
+      <CardContent>{props.children}</CardContent>
+    </Card>
   );
 }
 

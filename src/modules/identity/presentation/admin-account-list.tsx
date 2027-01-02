@@ -26,6 +26,8 @@ function AccountRow(props: {
   resetMfaAction: FormAction;
   reverifyHref?: string;
   verifyAction?: FormAction;
+  onResetIssued?: (accountId: string) => void;
+  onResetDismissed?: (accountId: string) => void;
 }) {
   const { account } = props;
   const expiryDate = account.temporaryPasswordUntilIso
@@ -63,6 +65,8 @@ function AccountRow(props: {
         resetMfaAction={props.resetMfaAction}
         reverifyHref={props.reverifyHref}
         verifyAction={props.verifyAction}
+        onResetIssued={props.onResetIssued}
+        onResetDismissed={props.onResetDismissed}
       />
     </li>
   );
@@ -77,6 +81,8 @@ export function AdminAccountList(props: {
   resetMfaAction: FormAction;
   reverifyHref?: string;
   verifyAction?: FormAction;
+  onResetIssued?: (accountId: string) => void;
+  onResetDismissed?: (accountId: string) => void;
   onShowMore: () => void;
 }) {
   const { admin } = useMessages();
@@ -106,6 +112,8 @@ export function AdminAccountList(props: {
             resetMfaAction={props.resetMfaAction}
             reverifyHref={props.reverifyHref}
             verifyAction={props.verifyAction}
+            onResetIssued={props.onResetIssued}
+            onResetDismissed={props.onResetDismissed}
           />
         ))}
       </ul>

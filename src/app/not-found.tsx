@@ -1,5 +1,4 @@
 import { ArrowRightIcon } from "lucide-react";
-import Link from "next/link";
 
 import { identityPaths } from "@/modules/identity/composition";
 import { getMessages } from "@/modules/identity/presentation/messages";
@@ -11,10 +10,10 @@ export default function NotFound() {
   return (
     <Panel title={shell.notFound} description={shell.notFoundDescription}>
       <Button asChild variant="outline">
-        <Link href={identityPaths.access} prefetch={false}>
+        <a href={identityPaths.access}>
           {shell.goHome}
           <ArrowRightIcon aria-hidden />
-        </Link>
+        </a>
       </Button>
     </Panel>
   );

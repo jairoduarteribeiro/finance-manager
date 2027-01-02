@@ -13,6 +13,11 @@ import { Button } from "@/shared/presentation/ui/button";
 import { Field, LoginFields } from "./fields";
 import { FormErrorProvider } from "./form-error";
 import { FormErrorAlert, TemporaryPasswordNotice } from "./form-feedback";
+import {
+  resolveVisibleError,
+  runFormAction,
+  validateRequiredFields,
+} from "./form-submit";
 import { useMessages } from "./locale";
 import type { FormErrorCode } from "./messages";
 
@@ -37,62 +42,6 @@ export type FormAction = (
   state: FormState,
   data: FormData,
 ) => Promise<FormState>;
-
-const OTP_DIGITS = 6;
-
-function isRedirectError(error: unknown): boolean {
-  if (!error || typeof error !== "object" || !("digest" in error)) {
-    return false;
-  }
-  return (
-    typeof error.digest === "string" &&
-    error.digest.startsWith("NEXT_REDIRECT;")
-  );
-}
-
-function inputError(input: HTMLInputElement): FormErrorCode | null {
-  if (input.type === "hidden" || input.disabled) return null;
-  if (input.value.trim().length === 0)
-    return input.name === "code" ? "mfaCodeMustHaveSixDigits" : "fieldRequired";
-  if (
-    input.name === "code" &&
-    input.value.replace(/\D/g, "").length !== OTP_DIGITS
-  )
-    return "mfaCodeMustHaveSixDigits";
-  return null;
-}
-
-function validateRequiredFields(form: HTMLFormElement): FormErrorCode | null {
-  for (const input of form.querySelectorAll<HTMLInputElement>(
-    "input[required]",
-  )) {
-    const error = inputError(input);
-    if (error) {
-      input.focus();
-      return error;
-    }
-  }
-  return null;
-}
-
-async function runAction(
-  action: FormAction,
-  prev: FormState,
-  data: FormData,
-): Promise<FormState> {
-  const submitCount = (prev.submitCount ?? 0) + 1;
-  try {
-    return { ...(await action(prev, data)), submitCount };
-  } catch (error) {
-    if (isRedirectError(error)) throw error;
-    const username = data.get("username");
-    return {
-      error: "connectionFailed",
-      submitCount,
-      ...(typeof username === "string" ? { values: { username } } : {}),
-    };
-  }
-}
 
 function SubmitButton(props: {
   label: string;
@@ -123,34 +72,12 @@ function SubmitButton(props: {
   );
 }
 
-function resolveVisibleError(input: {
-  clientError?: FormErrorCode;
-  serverError?: FormErrorCode;
-  hiddenCount: number | null;
-  submitCount?: number;
-}) {
-  if (input.clientError) return input.clientError;
-  return input.serverError && input.hiddenCount !== input.submitCount
-    ? input.serverError
-    : undefined;
-}
-
-export function IdentityForm(props: {
-  action: FormAction;
-  children: ReactNode;
-  label: string;
-  pendingLabel?: string;
-  secondary?: boolean;
-  reverifyHref?: string;
-  onReverify?: () => void;
-}) {
-  const { common } = useMessages();
-  const errorId = useId();
+function useIdentitySubmit(action: FormAction) {
   const [hiddenCount, setHiddenCount] = useState<number | null>(null);
   const [clientError, setClientError] = useState<FormErrorCode>();
   const [clientCount, setClientCount] = useState(0);
   const [state, submit, pending] = useActionState(
-    (prev: FormState, data: FormData) => runAction(props.action, prev, data),
+    (prev: FormState, data: FormData) => runFormAction(action, prev, data),
     {},
   );
   const activeError = resolveVisibleError({
@@ -159,7 +86,6 @@ export function IdentityForm(props: {
     hiddenCount,
     submitCount: state.submitCount,
   });
-  const focusSignal = clientError ? clientCount : state.submitCount;
   const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     if (pending) {
       event.preventDefault();
@@ -175,41 +101,67 @@ export function IdentityForm(props: {
     setClientError(undefined);
     setHiddenCount(null);
   };
+  const onFieldChange = () => {
+    setClientError(undefined);
+    if (state.error && state.submitCount !== undefined) {
+      setHiddenCount(state.submitCount);
+    }
+  };
+  return {
+    state,
+    submit,
+    pending,
+    activeError,
+    focusSignal: clientError ? clientCount : state.submitCount,
+    handleSubmit,
+    onFieldChange,
+  };
+}
+
+export function IdentityForm(props: {
+  action: FormAction;
+  children: ReactNode;
+  label: string;
+  pendingLabel?: string;
+  secondary?: boolean;
+  reverifyHref?: string;
+  onReverify?: () => void;
+}) {
+  const { common } = useMessages();
+  const errorId = useId();
+  const form = useIdentitySubmit(props.action);
   return (
     <form
       noValidate
-      aria-busy={pending || undefined}
+      aria-busy={form.pending || undefined}
       className="grid gap-4"
-      action={submit}
-      onSubmit={handleSubmit}
+      action={form.submit}
+      onSubmit={form.handleSubmit}
     >
       <FormErrorProvider
-        error={activeError}
+        error={form.activeError}
         errorId={errorId}
-        values={state.values}
-        onFieldChange={() => {
-          setClientError(undefined);
-          if (state.error && state.submitCount !== undefined) {
-            setHiddenCount(state.submitCount);
-          }
-        }}
+        values={form.state.values}
+        onFieldChange={form.onFieldChange}
       >
         {props.children}
       </FormErrorProvider>
-      {activeError && (
+      {form.activeError && (
         <FormErrorAlert
           id={errorId}
-          focusSignal={focusSignal}
-          error={activeError}
+          focusSignal={form.focusSignal}
+          error={form.activeError}
           reverifyHref={props.reverifyHref}
           onReverify={props.onReverify}
         />
       )}
-      {state.password && <TemporaryPasswordNotice password={state.password} />}
+      {form.state.password && (
+        <TemporaryPasswordNotice password={form.state.password} />
+      )}
       <SubmitButton
         label={props.label}
         busyLabel={props.pendingLabel ?? common.pending}
-        pending={pending}
+        pending={form.pending}
         secondary={props.secondary}
       />
     </form>

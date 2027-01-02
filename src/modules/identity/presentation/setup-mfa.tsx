@@ -1,21 +1,7 @@
 "use client";
 
-import {
-  useActionState,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useActionState, useState, type ReactNode } from "react";
 
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/shared/presentation/ui/card";
 import type { FormAction, FormState } from "./components";
 import { postForCodes } from "./fetch-codes";
 import { useMessages } from "./locale";
@@ -24,8 +10,8 @@ import { IssueRecoveryCodes, RecoveryCodesNotice } from "./recovery-codes";
 import {
   ConfiguredState,
   DeadlineAlert,
+  SetupCard,
   SetupPrompt,
-  StepIndicator,
   stepMeta,
   type SetupView,
 } from "./setup-steps";
@@ -138,8 +124,6 @@ export function SetupMfa(props: {
   footer?: ReactNode;
 }) {
   const { mfa } = useMessages();
-  const titleId = useId();
-  const headingRef = useRef<HTMLHeadingElement>(null);
   const [setup, begin, starting] = useActionState(props.begin, {});
   const [stepBack, setStepBack] = useState(false);
   const [resetSignal, setResetSignal] = useState(0);
@@ -162,7 +146,6 @@ export function SetupMfa(props: {
   const meta = stepMeta(view, mfa);
   const deadline =
     view !== "done" && view !== "codes" ? props.recoveryExpiresAtIso : null;
-  useEffect(() => headingRef.current?.focus(), [view]);
   const content = (
     <div className="grid gap-4">
       {props.banner}
@@ -191,17 +174,13 @@ export function SetupMfa(props: {
   );
   if (!props.withCard) return content;
   return (
-    <Card aria-labelledby={titleId} className="w-full max-w-[32rem]">
-      <CardHeader className="gap-3">
-        {view !== "done" && <StepIndicator currentStep={meta.step} />}
-        <div className="grid gap-1.5">
-          <CardTitle as="h1" id={titleId} ref={headingRef} tabIndex={-1}>
-            {meta.title}
-          </CardTitle>
-          <CardDescription>{meta.description}</CardDescription>
-        </div>
-      </CardHeader>
-      <CardContent>{content}</CardContent>
-    </Card>
+    <SetupCard
+      view={view}
+      title={meta.title}
+      description={meta.description}
+      step={meta.step}
+    >
+      {content}
+    </SetupCard>
   );
 }

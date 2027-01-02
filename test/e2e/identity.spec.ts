@@ -10,8 +10,9 @@ const MEMBER_PASSWORD = "Another long passphrase for the test workspace.";
 const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
 function totp(secret: string, time = Date.now()) {
+  const normalized = secret.replace(/\s+/g, "").toUpperCase();
   let bits = "";
-  for (const character of secret)
+  for (const character of normalized)
     bits += BASE32.indexOf(character).toString(2).padStart(5, "0");
   const bytes = Buffer.from(
     (bits.match(/.{8}/g) ?? []).map((byte) => Number.parseInt(byte, 2)),
@@ -38,7 +39,9 @@ async function changeTemporary(page: Page, password: string) {
   ).toBeVisible();
   await expect(page.getByLabel("Senha temporária")).toHaveCount(0);
   await page.getByLabel("Nova senha", { exact: true }).fill(password);
-  await page.getByLabel("Confirme a nova senha").fill(password);
+  await page
+    .getByLabel("Confirme a nova senha", { exact: true })
+    .fill(password);
   await page.getByRole("button", { name: "Salvar nova senha" }).click();
 }
 
@@ -98,7 +101,9 @@ test("enforces account roles, first access, MFA and reset revocation", async ({
       await expect(page).toHaveURL("/change-password");
       await changeTemporary(page, ADMIN_PASSWORD);
       await expect(page).toHaveURL("/setup-mfa");
-      await page.getByLabel("Senha atual").fill(ADMIN_PASSWORD);
+      await page
+        .getByLabel("Senha atual", { exact: true })
+        .fill(ADMIN_PASSWORD);
       await page
         .getByRole("button", { name: "Configurar autenticador" })
         .click();
@@ -108,7 +113,12 @@ test("enforces account roles, first access, MFA and reset revocation", async ({
       await page
         .getByRole("button", { name: "Confirmar configuração" })
         .click();
-      await expect(page.getByText("Códigos de recuperação")).toBeVisible();
+      await expect(
+        page.getByRole("heading", {
+          name: "Códigos de recuperação",
+          exact: true,
+        }),
+      ).toBeVisible();
       const recoveryCode = await page
         .locator(".code-list code")
         .first()
@@ -136,7 +146,9 @@ test("enforces account roles, first access, MFA and reset revocation", async ({
     await expect(member).toHaveURL("/setup-mfa");
     await member.goto("/financial-workspace");
     await expect(member).toHaveURL("/setup-mfa");
-    await member.getByLabel("Senha atual").fill(MEMBER_PASSWORD);
+    await member
+      .getByLabel("Senha atual", { exact: true })
+      .fill(MEMBER_PASSWORD);
     await member
       .getByRole("button", { name: "Configurar autenticador" })
       .click();
@@ -146,7 +158,12 @@ test("enforces account roles, first access, MFA and reset revocation", async ({
     await member
       .getByRole("button", { name: "Confirmar configuração" })
       .click();
-    await expect(member.getByText("Códigos de recuperação")).toBeVisible();
+    await expect(
+      member.getByRole("heading", {
+        name: "Códigos de recuperação",
+        exact: true,
+      }),
+    ).toBeVisible();
     await expect(
       member.getByRole("button", { name: "Copiar todos" }),
     ).toBeVisible();
@@ -207,6 +224,9 @@ test("enforces account roles, first access, MFA and reset revocation", async ({
     await page
       .getByRole("button", { name: "Sim, redefinir segundo fator" })
       .click();
+    await expect(
+      memberRow.getByText(/Segundo fator removido e nova senha temporária/),
+    ).toBeVisible();
     await expect(memberRow.locator("code.secret")).toHaveCount(1);
     const mfaResetTemp = await memberRow
       .locator("code.secret")
@@ -264,7 +284,9 @@ test("enforces account roles, first access, MFA and reset revocation", async ({
     await expect(other).toHaveURL("/");
     await login(other, ADMIN, ADMIN_PASSWORD);
     await expect(other).toHaveURL("/verify-mfa");
-    await recovery.getByLabel("Senha atual").fill(ADMIN_PASSWORD);
+    await recovery
+      .getByLabel("Senha atual", { exact: true })
+      .fill(ADMIN_PASSWORD);
     await recovery
       .getByRole("button", { name: "Configurar autenticador" })
       .click();

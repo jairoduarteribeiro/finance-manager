@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 
 import {
   access,
+  accessFromCookies,
   authenticate,
   beginMfa,
   changePassword,
@@ -57,7 +58,7 @@ export async function verifyAction(_state: FormState, form: FormData) {
   return submit(async () => {
     await verifyMfa(field(form, "code"), false);
     if (next === identityPaths.access) {
-      const current = await access();
+      const current = (await accessFromCookies()) ?? (await access());
       if (current) return destinationWithReason(current, new Date());
     }
     if (next === identityPaths.financialWorkspace) {

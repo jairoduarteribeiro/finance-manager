@@ -15,8 +15,11 @@ const emptySubscribe = () => () => undefined;
 
 function formatExpiry(date: Date, timeZone?: string) {
   return new Intl.DateTimeFormat("pt-BR", {
-    dateStyle: "short",
-    timeStyle: "short",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
     ...(timeZone ? { timeZone, timeZoneName: "short" } : {}),
   }).format(date);
 }
@@ -43,7 +46,7 @@ export function AccountStatusBadge(props: {
   temporaryPasswordUntil: Date | null;
   now: Date;
 }) {
-  const { admin } = getStatusMessages(useMessages());
+  const { admin } = useMessages();
   if (!props.temporaryPasswordUntil) {
     return (
       <Badge variant="success">
@@ -66,10 +69,6 @@ export function AccountStatusBadge(props: {
       {admin.statusExpired}
     </Badge>
   );
-}
-
-function getStatusMessages<T>(messages: T) {
-  return messages;
 }
 
 export function MfaStatusBadge(props: { enabled: boolean }) {

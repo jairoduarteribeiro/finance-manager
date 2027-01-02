@@ -4,93 +4,36 @@ import { Loader2Icon, UserPlusIcon } from "lucide-react";
 import { useActionState, useId, useRef, useState } from "react";
 
 import { Button } from "@/shared/presentation/ui/button";
-import { Input } from "@/shared/presentation/ui/input";
-import { Label } from "@/shared/presentation/ui/label";
 import type { FormAction } from "./components";
-import { FormErrorProvider, useFieldError } from "./form-error";
+import { CreateAccountInputs } from "./create-account-inputs";
+import { FormErrorProvider } from "./form-error";
 import { FormErrorAlert, TemporaryPasswordNotice } from "./form-feedback";
 import { useMessages } from "./locale";
 import { RecentVerificationDialog } from "./recent-verification";
-import { UsernameChecklistField } from "./username-field";
-
-const MAX_NAME = 100;
-const MAX_EMAIL = 254;
-
-function CreateAccountInputs(props: {
-  name: string;
-  email: string;
-  username?: string;
-  resetKey: number;
-  onNameChange: (value: string) => void;
-  onEmailChange: (value: string) => void;
-}) {
-  const { common } = useMessages();
-  const nameId = useId();
-  const emailId = useId();
-  const nameError = useFieldError("name");
-  const emailError = useFieldError("email");
-
-  return (
-    <>
-      <div className="grid gap-1.5">
-        <Label htmlFor={nameId}>{common.name}</Label>
-        <Input
-          id={nameId}
-          name="name"
-          required
-          maxLength={MAX_NAME}
-          autoComplete="off"
-          placeholder={common.namePlaceholder}
-          value={props.name}
-          aria-invalid={nameError.invalid || undefined}
-          aria-describedby={nameError.errorId}
-          onChange={(event) => {
-            props.onNameChange(event.target.value);
-          }}
-        />
-      </div>
-      <UsernameChecklistField
-        key={props.resetKey}
-        initialValue={props.username}
-      />
-      <div className="grid gap-1.5">
-        <Label htmlFor={emailId}>{common.email}</Label>
-        <Input
-          id={emailId}
-          name="email"
-          type="email"
-          required
-          maxLength={MAX_EMAIL}
-          autoComplete="off"
-          placeholder={common.emailPlaceholder}
-          value={props.email}
-          aria-invalid={emailError.invalid || undefined}
-          aria-describedby={emailError.errorId}
-          onChange={(event) => {
-            props.onEmailChange(event.target.value);
-          }}
-        />
-      </div>
-    </>
-  );
-}
 
 function CreatedSecretBanner(props: {
   password?: string;
-  targetLabel: string;
+  createdAccount?: { name: string; username: string };
   dismissed: boolean;
   onDismiss: () => void;
 }) {
+  const { admin, common } = useMessages();
   const visible = Boolean(props.password && !props.dismissed);
+  const targetLabel = props.createdAccount
+    ? admin.temporaryPasswordFor(
+        props.createdAccount.name,
+        props.createdAccount.username,
+      )
+    : common.temporaryPassword;
   return (
     <>
       <p role="status" className="sr-only">
-        {visible ? props.targetLabel : ""}
+        {visible ? targetLabel : ""}
       </p>
       {visible && props.password && (
         <TemporaryPasswordNotice
           password={props.password}
-          targetLabel={props.targetLabel}
+          targetLabel={targetLabel}
           primaryCopy
           autoFocus
           onDismiss={props.onDismiss}
@@ -117,23 +60,14 @@ function CreateSubmitButton(props: { pending: boolean }) {
   );
 }
 
-export function CreateAccountForm(props: {
-  action: FormAction;
-  reverifyHref?: string;
-  verifyAction?: FormAction;
-}) {
-  const { admin, common } = useMessages();
-  const errorId = useId();
-  const formRef = useRef<HTMLFormElement>(null);
+function useCreateAccountForm(action: FormAction) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [resetKey, setResetKey] = useState(0);
   const [dismissed, setDismissed] = useState(false);
-  const [verifyOpen, setVerifyOpen] = useState(false);
-
   const [state, submit, pending] = useActionState(
     async (prev: Parameters<FormAction>[0], form: FormData) => {
-      const result = await props.action(prev, form);
+      const result = await action(prev, form);
       if (result.password) {
         setName("");
         setEmail("");
@@ -144,12 +78,26 @@ export function CreateAccountForm(props: {
     },
     {},
   );
-  const targetLabel = state.createdAccount
-    ? admin.temporaryPasswordFor(
-        state.createdAccount.name,
-        state.createdAccount.username,
-      )
-    : common.temporaryPassword;
+  return {
+    values: { name, email, resetKey, dismissed },
+    setName,
+    setEmail,
+    setDismissed,
+    state,
+    submit,
+    pending,
+  };
+}
+
+export function CreateAccountForm(props: {
+  action: FormAction;
+  reverifyHref?: string;
+  verifyAction?: FormAction;
+}) {
+  const errorId = useId();
+  const formRef = useRef<HTMLFormElement>(null);
+  const [verifyOpen, setVerifyOpen] = useState(false);
+  const form = useCreateAccountForm(props.action);
   const openVerify = props.verifyAction
     ? () => {
         setVerifyOpen(true);
@@ -159,33 +107,38 @@ export function CreateAccountForm(props: {
   return (
     <div className="grid gap-4">
       <CreatedSecretBanner
-        password={state.password}
-        targetLabel={targetLabel}
-        dismissed={dismissed}
+        password={form.state.password}
+        createdAccount={form.state.createdAccount}
+        dismissed={form.values.dismissed}
         onDismiss={() => {
-          setDismissed(true);
+          form.setDismissed(true);
         }}
       />
-      <form ref={formRef} className="grid gap-4" action={submit} noValidate>
-        <FormErrorProvider error={state.error} errorId={errorId}>
+      <form
+        ref={formRef}
+        className="grid gap-4"
+        action={form.submit}
+        noValidate
+      >
+        <FormErrorProvider error={form.state.error} errorId={errorId}>
           <CreateAccountInputs
-            name={name}
-            email={email}
-            username={state.values?.username}
-            resetKey={resetKey}
-            onNameChange={setName}
-            onEmailChange={setEmail}
+            name={form.values.name}
+            email={form.values.email}
+            username={form.state.values?.username}
+            resetKey={form.values.resetKey}
+            onNameChange={form.setName}
+            onEmailChange={form.setEmail}
           />
         </FormErrorProvider>
-        {state.error && (
+        {form.state.error && (
           <FormErrorAlert
             id={errorId}
-            error={state.error}
+            error={form.state.error}
             reverifyHref={props.reverifyHref}
             onReverify={openVerify}
           />
         )}
-        <CreateSubmitButton pending={pending} />
+        <CreateSubmitButton pending={form.pending} />
       </form>
       {props.verifyAction && (
         <RecentVerificationDialog

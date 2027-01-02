@@ -4,6 +4,7 @@ import "server-only";
 
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 
 import { database } from "@/shared/infrastructure/database";
 import {
@@ -27,9 +28,15 @@ import {
   hashPassword,
   temporaryPassword,
 } from "./infrastructure/credentials";
-import { login } from "./infrastructure/login";
+import { login, postLoginDestination } from "./infrastructure/login";
 import { challengeSeconds, recoverFactor } from "./infrastructure/mfa";
-import { CHALLENGE_COOKIE } from "./infrastructure/mfa-next";
+import {
+  beginMfa,
+  CHALLENGE_COOKIE,
+  hasActiveChallenge as checkActiveChallenge,
+  regenerateRecoveryCodes,
+  verifyMfa,
+} from "./infrastructure/mfa-next";
 import { getAccess, getAccessState } from "./infrastructure/sessions";
 
 export {
@@ -48,12 +55,7 @@ export {
   verifyMfaPath,
 } from "./application/access";
 export { hasVerifiedTwoFactor } from "./infrastructure/mfa";
-export {
-  beginMfa,
-  hasActiveChallenge,
-  regenerateRecoveryCodes,
-  verifyMfa,
-} from "./infrastructure/mfa-next";
+export { beginMfa, regenerateRecoveryCodes, verifyMfa };
 
 export function publicIdentityError(
   error: unknown,
@@ -79,6 +81,16 @@ export async function access() {
   return getAccess(await headers());
 }
 
+export async function accessFromCookies() {
+  const jar = await cookies();
+  return getAccess(new Headers({ cookie: jar.toString() }));
+}
+
+export async function hasActiveChallenge() {
+  await connection();
+  return checkActiveChallenge();
+}
+
 export async function accessState() {
   return getAccessState(await headers());
 }
@@ -100,17 +112,13 @@ export async function resolveAccessTarget() {
   return identityPaths.signIn;
 }
 
-export async function goToAccount(): Promise<never> {
-  redirect(await resolveAccessTarget());
-}
-
 export async function authenticate(username: string, password: string) {
   const result = await login({ username, password, headers: await headers() });
   if (!result) throw new IdentityError("signInFailed");
   const jar = await cookies();
   if (!result.proof) {
     jar.delete(CHALLENGE_COOKIE);
-    return identityPaths.access;
+    return postLoginDestination(username);
   }
   jar.set(CHALLENGE_COOKIE, result.proof, {
     httpOnly: true,
