@@ -35,6 +35,13 @@
       "source": "mattpocock/skills",
       "sourceType": "github"
     },
+    "github-issues": {
+      "commit": "a76e5d427864407dd014a49602153da65083da3e",
+      "computedHash": "2f264ec8b6728b145806031d0e98c3d6e076684bce64ca596be8e82d5495814a",
+      "skillPath": "skills/github-issues/SKILL.md",
+      "source": "github/awesome-copilot",
+      "sourceType": "github"
+    },
     "grill-with-docs": {
       "commit": "558baad362af1352fb24c7998d758ba15ed8d581",
       "computedHash": "02e258f41d210f9b2e7cce9faf62b3c59e8fcebe5d2736369c3cd07d471324f8",
@@ -54,6 +61,13 @@
       "computedHash": "48b10cd4340170104779e01ccabc54210976cf2366c556a0ec31e91275e3b20a",
       "skillPath": ".agents/skills/impeccable/SKILL.md",
       "source": "pbakaus/impeccable",
+      "sourceType": "github"
+    },
+    "pr-writer": {
+      "commit": "6bc9c0e69772c3511c424a063e78f396566927dd",
+      "computedHash": "458e8554dc4c6f43360b48873b3fc67bb103848aa5d3f86e64e275df5f336ae7",
+      "skillPath": "skills/pr-writer/SKILL.md",
+      "source": "getsentry/skills",
       "sourceType": "github"
     }
   },

@@ -28,6 +28,13 @@ Project dependencies and tools (`node_modules` Linux binaries, `bun`, linters, C
 - **Host-only commands** (when outside the container): `git` (its pre-commit hook delegates to the devcontainer) and `docker` / `docker compose` (`compose.test.yaml`, `docker build`, `scripts/smoke-image.sh`; no Docker-in-Docker).
 - **No host fallback**: if Docker is stopped or the devcontainer cannot start (e.g., missing `.devcontainer/.env`), stop and report the error. NEVER fall back to host `node`/`npx` or install `bun`/linters on the host.
 
+## GitHub Delivery
+
+Use the local [ship-branch](.agents/skills/ship-branch/SKILL.md) skill (combining `github-issues` and `pr-writer`) for GitHub delivery on Project `#2` (`jairoduarteribeiro/projects/2`):
+
+- **Branch ready to integrate**: push branch, create/reuse an English Issue (`type` + repo `labels` + requester/owner assignee), add it to Project `#2` (`In Progress`), and open a ready (non-draft) PR with matching labels/assignee and `Closes #<n>`.
+- **Finalize / merge**: only after `Quality gate` is green, branch is clean/up-to-date, and all review threads are resolved — squash-merge (`gh pr merge --squash --delete-branch`), delete local/remote branch, pull `main`, and verify Project `#2` status is `Done`.
+
 ## Code Review
 
 Skip mechanical changes in the following paths during routine review.
