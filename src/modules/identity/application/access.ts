@@ -20,7 +20,28 @@ export const ALLOWED_MFA_NEXT = new Set<string>([
   identityPaths.admin,
   identityPaths.financialWorkspace,
   identityPaths.changePassword,
+  identityPaths.setupMfa,
 ]);
+
+export const SIGN_IN_REASONS = [
+  "session-expired",
+  "temporary-password-expired",
+] as const;
+
+export type SignInReason = (typeof SIGN_IN_REASONS)[number];
+
+export function signInReason(
+  value: string | null | undefined,
+): SignInReason | null {
+  if (value === "session-expired" || value === "temporary-password-expired") {
+    return value;
+  }
+  return null;
+}
+
+export function signInReasonPath(reason: SignInReason) {
+  return `${identityPaths.signIn}?reason=${encodeURIComponent(reason)}`;
+}
 
 export function homePath(accessProfile: SessionAccess["accessProfile"]) {
   return accessProfile === "admin"
@@ -43,6 +64,7 @@ export type SessionAccess = {
   userId: string;
   credentialVersion: number;
   name: string;
+  username?: string;
   accessProfile: "admin" | "user";
   createdAt: Date;
   lastActivityAt: Date;
@@ -62,19 +84,39 @@ export function expired(access: SessionAccess, now: Date) {
   );
 }
 
+function temporaryDestination(access: SessionAccess, now: Date) {
+  if (!access.temporaryPasswordUntil) return null;
+  if (access.temporaryPasswordUntil <= now) return identityPaths.signIn;
+  return access.twoFactorEnabled && !access.mfaVerifiedAt
+    ? identityPaths.verifyMfa
+    : identityPaths.changePassword;
+}
+
 export function destination(access: SessionAccess, now: Date) {
   if (expired(access, now)) return identityPaths.signIn;
-  if (access.temporaryPasswordUntil) {
-    return access.temporaryPasswordUntil > now
-      ? identityPaths.changePassword
-      : identityPaths.signIn;
-  }
+  const temporary = temporaryDestination(access, now);
+  if (temporary) return temporary;
   if (access.mfaRecoveryUntil || !access.twoFactorEnabled)
     return identityPaths.setupMfa;
   if (!access.mfaVerifiedAt) return identityPaths.verifyMfa;
   return access.recoveryCodeCount === 0
     ? identityPaths.setupMfa
     : homePath(access.accessProfile);
+}
+
+export function destinationWithReason(access: SessionAccess, now: Date) {
+  if (expired(access, now)) return signInReasonPath("session-expired");
+  if (access.temporaryPasswordUntil && access.temporaryPasswordUntil <= now) {
+    return signInReasonPath("temporary-password-expired");
+  }
+  return destination(access, now);
+}
+
+export function recentVerificationExpiresAt(
+  access: SessionAccess,
+): Date | null {
+  if (!access.mfaVerifiedAt) return null;
+  return new Date(access.mfaVerifiedAt.getTime() + ADMIN_FRESH);
 }
 
 export function canIssueRecoveryCodes(access: SessionAccess, now: Date) {
@@ -104,7 +146,9 @@ export function freshAdministrator(access: SessionAccess, now: Date) {
 
 function temporaryPasswordRedirect(access: SessionAccess, now: Date) {
   if (!access.temporaryPasswordUntil) return undefined;
-  if (access.temporaryPasswordUntil <= now) return identityPaths.signIn;
+  if (access.temporaryPasswordUntil <= now) {
+    return signInReasonPath("temporary-password-expired");
+  }
   return access.twoFactorEnabled && !access.mfaVerifiedAt
     ? identityPaths.verifyMfa
     : null;
@@ -113,7 +157,7 @@ function temporaryPasswordRedirect(access: SessionAccess, now: Date) {
 export function passwordChangeRedirect(access: SessionAccess, now: Date) {
   const temporary = temporaryPasswordRedirect(access, now);
   if (temporary !== undefined) return temporary;
-  if (access.mfaRecoveryUntil) return identityPaths.access;
+  if (access.mfaRecoveryUntil) return identityPaths.setupMfa;
   if (!access.twoFactorEnabled || access.recoveryCodeCount === 0)
     return identityPaths.setupMfa;
   return freshFactor(access, now)

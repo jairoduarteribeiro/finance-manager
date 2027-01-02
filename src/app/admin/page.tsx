@@ -1,22 +1,24 @@
-import { KeyRoundIcon, ShieldCheckIcon, UsersIcon } from "lucide-react";
-import Link from "next/link";
+import { UserPlusIcon } from "lucide-react";
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
 import {
   access,
+  destinationWithReason,
   identityPaths,
   listAccounts,
+  recentVerificationExpiresAt,
+  verifyMfaPath,
 } from "@/modules/identity/composition";
+import { AdminAccountControls } from "@/modules/identity/presentation/admin-account-controls";
 import {
-  AccountStatusBadge,
-  MfaStatusBadge,
-} from "@/modules/identity/presentation/account-status";
-import { ConfirmIdentityForm } from "@/modules/identity/presentation/confirm-action";
+  AdminDirectory,
+  type AdminAccountItem,
+} from "@/modules/identity/presentation/admin-directory";
 import { CreateAccountForm } from "@/modules/identity/presentation/create-account-form";
 import { DismissibleSuccessAlert } from "@/modules/identity/presentation/dismissible-alert";
 import { getMessages } from "@/modules/identity/presentation/messages";
-import { Panel } from "@/modules/identity/presentation/panel";
 import { RecoveryCodesCard } from "@/modules/identity/presentation/recovery-codes";
-import { Button } from "@/shared/presentation/ui/button";
 import {
   Card,
   CardContent,
@@ -24,147 +26,139 @@ import {
   CardHeader,
   CardTitle,
 } from "@/shared/presentation/ui/card";
-import { createAction, resetAction, resetMfaAction } from "../actions";
+import {
+  createAction,
+  resetAction,
+  resetMfaAction,
+  verifyInlineAction,
+} from "../actions";
 import { IdentityBoundary, LogoutButton } from "../identity-ui";
 
-function CreateAccount() {
+export const metadata: Metadata = {
+  title: getMessages().admin.title,
+};
+
+function AdminHeader(props: { name: string; expiresAtIso: string | null }) {
+  const { admin, common } = getMessages();
+  return (
+    <header className="grid gap-3 border-b border-border pb-4">
+      <div className="grid gap-1">
+        <h1 className="m-0 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+          {admin.title}
+        </h1>
+        <p className="m-0 text-sm text-muted-foreground">
+          {common.greeting(props.name)}
+        </p>
+      </div>
+      <AdminAccountControls
+        initialExpiresAtIso={props.expiresAtIso}
+        changePasswordHref={identityPaths.changePassword}
+        verifyAction={verifyInlineAction}
+        logoutSlot={<LogoutButton variant="outline" size="sm" />}
+      />
+    </header>
+  );
+}
+
+function CreateAccountCard(props: { reverifyHref: string }) {
   const { admin } = getMessages();
   return (
-    <Card aria-labelledby="create-heading">
+    <Card aria-labelledby="create-heading" className="lg:sticky lg:top-6">
       <CardHeader>
-        <CardTitle id="create-heading">{admin.createUser}</CardTitle>
+        <CardTitle id="create-heading" className="flex items-center gap-2">
+          <UserPlusIcon className="size-5 text-muted-foreground" aria-hidden />
+          {admin.createUser}
+        </CardTitle>
         <CardDescription>{admin.createUserDescription}</CardDescription>
       </CardHeader>
       <CardContent>
         <CreateAccountForm
           action={createAction}
-          reverifyHref={identityPaths.verifyMfa}
+          reverifyHref={props.reverifyHref}
+          verifyAction={verifyInlineAction}
         />
       </CardContent>
     </Card>
   );
 }
 
-function AccountList(props: {
-  accounts: Awaited<ReturnType<typeof listAccounts>>;
-  now: Date;
+function PersonalAccountSection(props: {
+  remainingCount: number;
+  reverifyHref: string;
 }) {
   const { admin } = getMessages();
   return (
-    <Card aria-labelledby="accounts-heading">
-      <CardHeader>
-        <CardTitle id="accounts-heading" className="flex items-center gap-2">
-          <UsersIcon className="size-5 text-muted-foreground" aria-hidden />
-          {admin.users}
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        {props.accounts.length === 0 && (
-          <p className="m-0 text-sm text-muted-foreground">{admin.empty}</p>
-        )}
-        <ul className="m-0 grid list-none divide-y divide-border p-0">
-          {props.accounts.map((account) => (
-            <li
-              key={account.id}
-              className="grid gap-3 py-4 first:pt-0 last:pb-0"
-            >
-              <div className="grid gap-1">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <strong className="text-base font-semibold">
-                    {account.name}
-                  </strong>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <AccountStatusBadge
-                      temporaryPasswordUntil={account.temporaryPasswordUntil}
-                      now={props.now}
-                    />
-                    <MfaStatusBadge enabled={account.twoFactorEnabled} />
-                  </div>
-                </div>
-                <span className="text-sm break-all text-muted-foreground">
-                  {account.username} · {account.email}
-                </span>
-              </div>
-              <div className="grid gap-2">
-                <ConfirmIdentityForm
-                  action={resetAction}
-                  triggerLabel={admin.resetPassword(account.name)}
-                  confirmTitle={admin.resetConfirmTitle(account.name)}
-                  confirmDescription={admin.resetConfirmDescription}
-                  confirmLabel={admin.resetConfirmButton}
-                  reverifyHref={identityPaths.verifyMfa}
-                >
-                  <input type="hidden" name="userId" value={account.id} />
-                </ConfirmIdentityForm>
-                <ConfirmIdentityForm
-                  action={resetMfaAction}
-                  hideTrigger={!account.twoFactorEnabled}
-                  triggerLabel={admin.resetMfa(account.name)}
-                  confirmTitle={admin.resetMfaConfirmTitle(account.name)}
-                  confirmDescription={admin.resetMfaConfirmDescription}
-                  confirmLabel={admin.resetMfaConfirmButton}
-                  reverifyHref={identityPaths.verifyMfa}
-                >
-                  <input type="hidden" name="userId" value={account.id} />
-                </ConfirmIdentityForm>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </CardContent>
-    </Card>
+    <section aria-labelledby="personal-account-heading" className="grid gap-3">
+      <div className="grid gap-0.5">
+        <h2
+          id="personal-account-heading"
+          className="m-0 text-base font-semibold text-foreground"
+        >
+          {admin.manageAccount}
+        </h2>
+        <p className="m-0 text-sm text-muted-foreground">
+          {admin.personalAccountDescription}
+        </p>
+      </div>
+      <RecoveryCodesCard
+        headingId="recovery-codes-heading"
+        remainingCount={props.remainingCount}
+        reverifyHref={props.reverifyHref}
+        verifyAction={verifyInlineAction}
+      />
+    </section>
   );
 }
 
 async function AdminScreen(props: {
   searchParams: Promise<{ status?: string }>;
 }) {
-  const { admin, common, passwordChange } = getMessages();
-  const [accounts, session, query] = await Promise.all([
-    listAccounts(),
-    access(),
-    props.searchParams,
-  ]);
-  const now = new Date();
+  const { passwordChange } = getMessages();
+  const [session, query] = await Promise.all([access(), props.searchParams]);
+  if (!session) redirect(identityPaths.signIn);
+  const target = destinationWithReason(session, new Date());
+  if (target !== identityPaths.admin) redirect(target);
+
+  const accounts = await listAccounts(session);
+  const items: AdminAccountItem[] = accounts.map((account) => ({
+    id: account.id,
+    name: account.name,
+    username: account.username,
+    email: account.email,
+    temporaryPasswordUntilIso: account.temporaryPasswordUntil
+      ? account.temporaryPasswordUntil.toISOString()
+      : null,
+    twoFactorEnabled: account.twoFactorEnabled,
+  }));
+  const reverifyHref = verifyMfaPath(identityPaths.admin);
+  const verifiedUntil = recentVerificationExpiresAt(session);
 
   return (
-    <div className="grid w-full max-w-[61rem] gap-4">
+    <div className="grid w-full gap-5">
       {query.status === "password-changed" && (
-        <DismissibleSuccessAlert message={passwordChange.changedSuccess} />
+        <DismissibleSuccessAlert
+          message={passwordChange.changedSuccess}
+          clearParam="status"
+        />
       )}
-      <Panel
-        className="w-full"
-        title={admin.title}
-        description={session ? common.greeting(session.name) : undefined}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <nav
-            className="flex flex-wrap items-center gap-2"
-            aria-label={admin.manageAccount}
-          >
-            <Button variant="secondary" size="sm" asChild>
-              <Link href={identityPaths.verifyMfa}>
-                <ShieldCheckIcon aria-hidden />
-                {admin.verify}
-              </Link>
-            </Button>
-            <Button variant="secondary" size="sm" asChild>
-              <Link href={identityPaths.changePassword}>
-                <KeyRoundIcon aria-hidden />
-                {admin.changePassword}
-              </Link>
-            </Button>
-          </nav>
-          <LogoutButton />
-        </div>
-      </Panel>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        <CreateAccount />
-        <AccountList accounts={accounts} now={now} />
+      <AdminHeader
+        name={session.name}
+        expiresAtIso={verifiedUntil ? verifiedUntil.toISOString() : null}
+      />
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(20rem,2fr)_minmax(0,3fr)]">
+        <CreateAccountCard reverifyHref={reverifyHref} />
+        <AdminDirectory
+          accounts={items}
+          nowIso={new Date().toISOString()}
+          resetAction={resetAction}
+          resetMfaAction={resetMfaAction}
+          reverifyHref={reverifyHref}
+          verifyAction={verifyInlineAction}
+        />
       </div>
-      <RecoveryCodesCard
-        headingId="recovery-codes-heading"
-        reverifyHref={identityPaths.verifyMfa}
+      <PersonalAccountSection
+        remainingCount={session.recoveryCodeCount}
+        reverifyHref={reverifyHref}
       />
     </div>
   );

@@ -161,10 +161,16 @@ describe("post-login routing", () => {
     ).toBe("/verify-mfa?next=%2Fchange-password");
     expect(
       passwordChangeRedirect({ ...admin, temporaryPasswordUntil: now }, now),
-    ).toBe("/");
+    ).toBe("/?reason=temporary-password-expired");
     expect(
       passwordChangeRedirect({ ...admin, mfaRecoveryUntil: temp }, now),
-    ).toBe("/access");
+    ).toBe("/setup-mfa");
+    expect(
+      destination(
+        { ...admin, temporaryPasswordUntil: temp, mfaVerifiedAt: null },
+        now,
+      ),
+    ).toBe("/verify-mfa");
     expect(
       passwordChangeRedirect({ ...user, twoFactorEnabled: false }, now),
     ).toBe("/setup-mfa");

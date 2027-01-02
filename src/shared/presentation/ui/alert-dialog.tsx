@@ -88,7 +88,7 @@ export function AlertDialogTitle({
   return (
     <AlertDialogPrimitive.Title
       data-slot="alert-dialog-title"
-      className={cn("text-lg font-semibold", className)}
+      className={cn("min-w-0 text-lg font-semibold break-words", className)}
       {...props}
     />
   );

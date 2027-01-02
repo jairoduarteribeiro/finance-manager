@@ -113,7 +113,7 @@ export async function changeAccountPassword(
   const existing = await credential(database(), input.actor.userId);
   if (!existing?.password) return false;
   const status = await checkReplacementCredential(existing.password, input);
-  if (status === "mismatch") return false;
+  if (status === "mismatch") throw new IdentityError("invalidCurrentPassword");
   if (status === "unchanged") throw new IdentityError("passwordUnchanged");
   const digest = await hashPassword(input.replacement);
   return database().$transaction(async (store) =>

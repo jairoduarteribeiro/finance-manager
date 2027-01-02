@@ -1,15 +1,23 @@
+import { ptBRAdmin } from "./pt-br-admin";
 import { ptBRErrors } from "./pt-br-errors";
+import { ptBRMfa } from "./pt-br-mfa";
 
 export const ptBR = {
   shell: {
     description: "Área financeira compartilhada.",
     skipToContent: "Pular para o conteúdo",
     loading: "Carregando…",
+    verifyingAccess: "Verificando seu acesso…",
     notFound: "Página não encontrada",
     notFoundDescription: "O endereço solicitado não existe ou foi movido.",
+    goHome: "Ir para o início",
     error: "Não foi possível carregar esta página.",
+    errorDescription:
+      "Ocorreu uma falha temporária. Tente novamente ou volte para a tela de entrada.",
+    errorReference: (digest: string) => `Código de referência: ${digest}`,
     retry: "Tentar novamente",
     themeLabel: "Tema",
+    themeTrigger: (label: string) => `Tema: ${label}`,
     system: "Sistema",
     light: "Claro",
     dark: "Escuro",
@@ -28,146 +36,101 @@ export const ptBR = {
     temporaryPassword: "Senha temporária",
     temporaryPasswordInstructions:
       "Copie agora e entregue por um canal privado. A senha expira em 24 horas.",
+    hideSecret: "Concluir e ocultar",
     pending: "Aguarde…",
+    signingOut: "Saindo…",
     signOut: "Sair",
     back: "Voltar",
+    backToPanel: "Voltar ao painel",
+    backToWorkspace: "Voltar à área financeira",
     backToSignIn: "Voltar ao login",
     showPassword: "Mostrar senha",
-    hidePassword: "Ocultar senha",
+    showNamedPassword: (name: string) => `Mostrar ${name}`,
     copy: "Copiar",
     copied: "Copiado!",
-    copyFailed: "Não foi possível copiar.",
+    copyFailed: "Não foi possível copiar. Selecione o texto manualmente.",
     cancel: "Cancelar",
     dismiss: "Fechar aviso",
     greeting: (name: string) => `Olá, ${name}.`,
+    accountContext: (name: string, username?: string) =>
+      username ? `Conta: ${name} (${username})` : `Conta: ${name}`,
   },
   signIn: {
     title: "Entrar",
-    description: "Acesse sua conta no Finance Manager.",
-    help: "Esqueceu a senha? Fale com o administrador.",
-    recover: "Recuperar acesso",
+    description: "Acesse sua conta compartilhada.",
+    help: "Esqueceu a senha? Peça ao administrador para gerar uma nova senha temporária.",
+    emailHint: "Use seu nome de usuário (letras de a a z), não o e-mail.",
+    recoverPrompt: "Perdeu o aplicativo autenticador?",
+    recover: "Recuperar segundo fator",
+    sessionExpired:
+      "Sua sessão expirou por inatividade ou limite de tempo. Entre novamente.",
+    temporaryPasswordExpired:
+      "Sua senha temporária expirou. Peça ao administrador para gerar uma nova senha temporária.",
+    activeSessionTitle: (name: string) => `Você já entrou como ${name}.`,
+    activeSessionGo: "Continuar para sua conta",
   },
   recovery: {
-    title: "Recuperar acesso",
+    title: "Recuperar segundo fator",
+    stepBadge: "Etapa 1 de 2 · Recuperação de segundo fator",
     description:
-      "Entre com sua senha e um código de recuperação guardado offline.",
-    submit: "Recuperar",
+      "Use sua senha atual e um código de recuperação offline para substituir seu aplicativo autenticador.",
+    reauthNote:
+      "Por segurança, confirme seu usuário e senha junto com o código de recuperação.",
+    consequenceWarning:
+      "O código é de uso único. Ao continuar, seu autenticador atual e todas as sessões em outros aparelhos serão encerrados, e você terá 15 minutos para configurar um novo autenticador. Tenha um novo aparelho em mãos.",
+    adminFallback:
+      "Esqueceu sua senha ou não tem mais códigos de recuperação? Peça ao administrador para redefinir sua senha ou seu segundo fator.",
+    submit: "Recuperar e reconfigurar autenticador",
     code: "Código de recuperação",
-    codePlaceholder: "Cole um código de recuperação",
+    codePlaceholder: "Código de 32 caracteres",
+    codeHint:
+      "Código de 32 caracteres salvo offline ao configurar o autenticador. Diferencia maiúsculas e minúsculas.",
   },
   passwordChange: {
     title: "Trocar senha",
     description: "Informe sua senha atual e escolha uma nova senha.",
+    otherSessionsNotice:
+      "Ao salvar, todas as suas outras sessões ativas serão encerradas.",
     temporaryTitle: "Definir nova senha",
     temporaryPrompt:
       "Você entrou com uma senha temporária. Defina sua senha pessoal para continuar.",
+    temporaryStepHint:
+      "Etapa 1 de 2 · Em seguida você configurará o segundo fator.",
+    temporarySavedOnMfa:
+      "Sua nova senha foi salva. Use-a abaixo para configurar o segundo fator.",
     submit: "Salvar nova senha",
     replacement: "Nova senha",
-    replacementPlaceholder: "Mínimo de 15 caracteres",
-    replacementHint: "De 15 a 128 caracteres. Frases-senha são recomendadas.",
+    replacementPlaceholder: "Digite uma frase-senha longa",
+    replacementHint: "Frases-senha são recomendadas (15 a 128 caracteres).",
     confirmation: "Confirme a nova senha",
     confirmationPlaceholder: "Repita a nova senha",
     changedSuccess: "Sua senha foi atualizada com sucesso.",
-    requirementsTitle: "Requisitos obrigatórios",
-    optionalTipsTitle: "Dicas opcionais de variedade",
     checklist: {
       met: "Atendido:",
       pending: "Pendente:",
       unmet: "Não atendido:",
-      optionalMet: "Dica atendida:",
-      optional: "Dica opcional:",
     },
     minLength: (current: number, min: number) =>
-      `Pelo menos ${String(min)} caracteres (${String(Math.min(current, min))}/${String(min)})`,
-    maxLength: (max: number) => `No máximo ${String(max)} caracteres`,
+      `Pelo menos ${String(min)} caracteres (${String(current)}/${String(min)})`,
+    maxLengthExceeded: (current: number, max: number) =>
+      `Limite excedido (${String(current)}/${String(max)}) — remova ${String(current - max)}`,
+    maxLengthNear: (current: number, max: number) =>
+      `${String(current)}/${String(max)} caracteres`,
     matches: "As senhas coincidem",
-    uppercase: "Letra maiúscula (A–Z)",
-    lowercase: "Letra minúscula (a–z)",
-    digit: "Número (0–9)",
-    symbol: "Símbolo (!@#$…)",
+    mismatch: "As senhas não coincidem",
   },
-  admin: {
-    createUser: "Criar usuário",
-    createUserDescription:
-      "Uma senha temporária válida por 24 horas será gerada ao criar a conta.",
-    usernameLengthRule: (current: number, min: number, max: number) =>
-      `Entre ${String(min)} e ${String(max)} caracteres (${String(current)})`,
-    usernameLettersRule: "Apenas letras de a a z (sem números ou acentos)",
-    users: "Usuários",
-    empty: "Nenhum usuário cadastrado.",
-    statusActive: "Ativo",
-    statusPending: "Senha temporária pendente",
-    statusExpired: "Senha temporária expirada",
-    mfaActive: "Segundo fator ativo",
-    mfaPending: "Segundo fator pendente",
-    expiresAt: (label: string) => `Expira em ${label}`,
-    resetPassword: (name: string) => `Redefinir senha de ${name}`,
-    resetConfirmTitle: (name: string) => `Redefinir senha de ${name}?`,
-    resetConfirmDescription:
-      "Todas as sessões ativas deste usuário serão encerradas imediatamente e uma nova senha temporária válida por 24 horas será gerada.",
-    resetConfirmButton: "Sim, redefinir senha",
-    resetMfa: (name: string) => `Redefinir segundo fator de ${name}`,
-    resetMfaConfirmTitle: (name: string) =>
-      `Redefinir segundo fator de ${name}?`,
-    resetMfaConfirmDescription:
-      "O autenticador e os códigos de recuperação deste usuário serão removidos, todas as sessões ativas serão encerradas imediatamente e uma nova senha temporária válida por 24 horas será gerada.",
-    resetMfaConfirmButton: "Sim, redefinir segundo fator",
-    title: "Administrar usuários",
-    manageAccount: "Gerenciar sua conta",
-    verify: "Confirmar segundo fator",
-    changePassword: "Trocar minha senha",
-    dashboard: "Ir ao painel",
-  },
+  admin: ptBRAdmin,
   financialWorkspace: {
     title: "Área financeira",
     goToWorkspace: "Ir para a área financeira",
-    manageAccount: "Gerenciar sua conta",
+    manageAccount: "Sua conta e segurança",
     greeting: (name: string) =>
-      `Olá, ${name}. Você está na área compartilhada.`,
-    placeholderNotice:
-      "Em breve você poderá gerenciar contas, lançamentos e metas financeiras por aqui.",
+      `Olá, ${name}. Sua conta está pronta na área compartilhada.`,
+    sharedScopeNotice:
+      "Este espaço é compartilhado apenas entre as contas autorizadas pelo administrador. Os módulos financeiros (contas, lançamentos e metas) ainda estão em preparação.",
+    helpFooter:
+      "Precisa redefinir senha, trocar de aparelho autenticador ou tirar dúvidas? Fale com o administrador.",
   },
-  mfa: {
-    title: "Confirmar acesso",
-    description:
-      "Informe o código de 6 dígitos do seu aplicativo autenticador.",
-    submit: "Confirmar",
-    verify: "Confirmar segundo fator",
-    useRecoveryCode: "Usar um código de recuperação",
-    code: "Código do autenticador",
-    codeHint: "Você pode digitar ou colar o código (espaços são ignorados).",
-    setupTitle: "Configurar segundo fator",
-    setupDescription: "Use um aplicativo autenticador para proteger sua conta.",
-    setupPasswordHint:
-      "Por segurança, confirme sua senha atual para gerar a chave do autenticador.",
-    setupKeyLabel: "Chave de configuração manual",
-    recoveryCodes: "Códigos de recuperação",
-    recoveryCodesTitle: "Códigos de recuperação",
-    recoveryCodesDescription:
-      "Gere novos códigos offline caso tenha perdido ou usado os anteriores. Os códigos antigos serão invalidados.",
-    regenerateRecoveryCodes: "Gerar novos códigos",
-    regenerateConfirmTitle: "Gerar novos códigos de recuperação?",
-    regenerateConfirmDescription:
-      "Todos os códigos de recuperação gerados anteriormente serão invalidados imediatamente. Guarde os novos códigos offline.",
-    regenerateConfirmButton: "Sim, gerar novos códigos",
-    recoveryCodesInstructions:
-      "Guarde estes códigos offline. Cada código pode ser usado uma única vez.",
-    recoveryCodesPending:
-      "Seu autenticador já foi verificado. Gere seus códigos de recuperação para concluir.",
-    generateRecoveryCodes: "Gerar códigos de recuperação",
-    generatingRecoveryCodes: "Gerando…",
-    copyAllCodes: "Copiar todos",
-    downloadCodes: "Baixar .txt",
-    codesFileHeader:
-      "Finance Manager — Códigos de recuperação (uso único, guarde offline)\n\n",
-    configured: "Seu autenticador está configurado.",
-    preparing: "Preparando…",
-    configure: "Configurar autenticador",
-    qrInstructions:
-      "Escaneie o QR code no seu autenticador ou copie a chave de configuração.",
-    qrAlt: "QR code de configuração do autenticador",
-    verifying: "Verificando…",
-    confirmSetup: "Confirmar configuração",
-  },
+  mfa: ptBRMfa,
   errors: ptBRErrors,
 };

@@ -1,57 +1,125 @@
 "use client";
 
-import { CheckCircle2Icon, Loader2Icon, LockIcon } from "lucide-react";
-import { useActionState, useId, type ReactNode } from "react";
-
-import { Alert, AlertDescription } from "@/shared/presentation/ui/alert";
-import { Button } from "@/shared/presentation/ui/button";
-import { Field, type FormAction, type FormState } from "./components";
-import { CopyButton } from "./copy-button";
-import { FormErrorProvider } from "./form-error";
-import { FormErrorAlert } from "./form-feedback";
-import { useMessages } from "./locale";
-import { OtpField } from "./otp-field";
 import {
-  IssueRecoveryCodes,
-  parseCodesResponse,
-  RecoveryCodesNotice,
-} from "./recovery-codes";
+  useActionState,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 
-function SetupPrompt(props: {
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/shared/presentation/ui/card";
+import type { FormAction, FormState } from "./components";
+import { postForCodes } from "./fetch-codes";
+import { useMessages } from "./locale";
+import { MfaConfirmForm } from "./mfa-confirm-form";
+import { IssueRecoveryCodes, RecoveryCodesNotice } from "./recovery-codes";
+import {
+  ConfiguredState,
+  DeadlineAlert,
+  SetupPrompt,
+  StepIndicator,
+  stepMeta,
+  type SetupView,
+} from "./setup-steps";
+
+export { MfaConfirmForm };
+
+const OTP_DIGITS = 6;
+
+function resolveView(input: {
+  hasCodes: boolean;
+  needsRecoveryCodes?: boolean;
+  configured?: boolean;
+  hasQr: boolean;
+}): SetupView {
+  if (input.hasCodes) return "codes";
+  if (input.needsRecoveryCodes) return "pending-codes";
+  if (input.configured) return "done";
+  if (input.hasQr) return "pair";
+  return "prompt";
+}
+
+function bindSetup(url: string | undefined): FormAction {
+  return async (_state, form) => {
+    const code = form.get("code");
+    if (!url || typeof code !== "string" || code.trim().length === 0) {
+      return { error: "mfaCodeRequired" };
+    }
+    if (code.replace(/\D/g, "").length !== OTP_DIGITS) {
+      return { error: "mfaCodeMustHaveSixDigits" };
+    }
+    return postForCodes({
+      url,
+      body: code,
+      fallback: "mfaConfirmationFailed",
+    });
+  };
+}
+
+function SetupBody(props: {
+  view: SetupView;
   setup: FormState;
-  begin: (form: FormData) => void;
+  done: FormState;
   starting: boolean;
+  verifying: boolean;
+  resetSignal: number;
+  recoveryCodesUrl?: string;
+  accountLink?: ReactNode;
+  reverifyHref?: string;
+  onBegin: (form: FormData) => void;
+  onFinish: (form: FormData) => void;
+  onBack: () => void;
 }) {
-  const { common, mfa } = useMessages();
-  const errorId = useId();
+  const { mfa } = useMessages();
+  if (props.view === "codes" && props.done.codes) {
+    return (
+      <RecoveryCodesNotice
+        codes={props.done.codes}
+        accountLink={props.accountLink}
+        requireAcknowledge
+      />
+    );
+  }
+  if (props.view === "pending-codes" && props.recoveryCodesUrl) {
+    return (
+      <IssueRecoveryCodes
+        url={props.recoveryCodesUrl}
+        label={mfa.generateRecoveryCodes}
+        description={mfa.recoveryCodesPending}
+        accountLink={props.accountLink}
+        requireAcknowledge
+        reverifyHref={props.reverifyHref}
+      />
+    );
+  }
+  if (props.view === "done")
+    return <ConfiguredState accountLink={props.accountLink} />;
+  if (props.view === "pair") {
+    return (
+      <MfaConfirmForm
+        setup={props.setup}
+        done={props.done}
+        submit={props.onFinish}
+        pending={props.verifying}
+        resetSignal={props.resetSignal}
+        onBack={props.onBack}
+      />
+    );
+  }
   return (
-    <form action={props.begin} className="grid gap-4">
-      <FormErrorProvider error={props.setup.error} errorId={errorId}>
-        <Field
-          label={common.currentPassword}
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          placeholder={common.currentPasswordPlaceholder}
-          hint={mfa.setupPasswordHint}
-          icon={
-            <LockIcon className="size-3.5 text-muted-foreground" aria-hidden />
-          }
-        />
-      </FormErrorProvider>
-      {props.setup.error && (
-        <FormErrorAlert id={errorId} error={props.setup.error} />
-      )}
-      <Button disabled={props.starting} className="w-full">
-        {props.starting && (
-          <Loader2Icon
-            className="size-4 animate-spin motion-reduce:animate-none"
-            aria-hidden
-          />
-        )}
-        {props.starting ? mfa.preparing : mfa.configure}
-      </Button>
-    </form>
+    <SetupPrompt
+      setup={props.setup}
+      begin={props.onBegin}
+      starting={props.starting}
+    />
   );
 }
 
@@ -63,114 +131,77 @@ export function SetupMfa(props: {
   accountLink?: ReactNode;
   configured?: boolean;
   needsRecoveryCodes?: boolean;
+  reverifyHref?: string;
+  recoveryExpiresAtIso?: string | null;
+  withCard?: boolean;
+  banner?: ReactNode;
+  footer?: ReactNode;
 }) {
   const { mfa } = useMessages();
+  const titleId = useId();
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const [setup, begin, starting] = useActionState(props.begin, {});
+  const [stepBack, setStepBack] = useState(false);
+  const [resetSignal, setResetSignal] = useState(0);
   const finishAction = props.finish ?? bindSetup(props.finishUrl);
-  const [done, finish, verifying] = useActionState(finishAction, {});
-  if (done.codes)
-    return (
-      <RecoveryCodesNotice codes={done.codes} accountLink={props.accountLink} />
-    );
-  if (props.needsRecoveryCodes && props.recoveryCodesUrl)
-    return (
-      <IssueRecoveryCodes
-        url={props.recoveryCodesUrl}
-        label={mfa.generateRecoveryCodes}
-        description={mfa.recoveryCodesPending}
-        accountLink={props.accountLink}
-      />
-    );
-  if (props.configured)
-    return (
-      <div className="grid gap-4">
-        <Alert variant="success" role="status">
-          <CheckCircle2Icon aria-hidden />
-          <AlertDescription className="mt-0">{mfa.configured}</AlertDescription>
-        </Alert>
-        {props.accountLink}
-      </div>
-    );
-  if (setup.qr)
-    return (
-      <MfaConfirmForm
+  const [done, finish, verifying] = useActionState(
+    async (prev: FormState, form: FormData): Promise<FormState> => {
+      const result = await finishAction(prev, form);
+      if (result.error === "invalidMfaCode")
+        setResetSignal((count) => count + 1);
+      return result;
+    },
+    {},
+  );
+  const view = resolveView({
+    hasCodes: Boolean(done.codes),
+    needsRecoveryCodes: props.needsRecoveryCodes,
+    configured: props.configured,
+    hasQr: Boolean(setup.qr) && !stepBack,
+  });
+  const meta = stepMeta(view, mfa);
+  const deadline =
+    view !== "done" && view !== "codes" ? props.recoveryExpiresAtIso : null;
+  useEffect(() => headingRef.current?.focus(), [view]);
+  const content = (
+    <div className="grid gap-4">
+      {props.banner}
+      {deadline && <DeadlineAlert iso={deadline} />}
+      <SetupBody
+        view={view}
         setup={setup}
         done={done}
-        submit={finish}
-        pending={verifying}
+        starting={starting}
+        verifying={verifying}
+        resetSignal={resetSignal}
+        recoveryCodesUrl={props.recoveryCodesUrl}
+        accountLink={props.accountLink}
+        reverifyHref={props.reverifyHref}
+        onBegin={(form) => {
+          setStepBack(false);
+          begin(form);
+        }}
+        onFinish={finish}
+        onBack={() => {
+          setStepBack(true);
+        }}
       />
-    );
-  return <SetupPrompt setup={setup} begin={begin} starting={starting} />;
-}
-
-export function MfaConfirmForm(props: {
-  setup: FormState;
-  done: FormState;
-  submit: (form: FormData) => void;
-  pending: boolean;
-}) {
-  const { mfa } = useMessages();
-  const errorId = useId();
-  return (
-    <form action={props.submit} className="grid gap-4">
-      <p className="m-0 text-sm text-muted-foreground">{mfa.qrInstructions}</p>
-      <div className="flex justify-center rounded-lg border border-border bg-qr-surface p-3">
-        {/* eslint-disable-next-line @next/next/no-img-element -- Local in-memory QR code containing the enrollment secret. */}
-        <img
-          className="qr"
-          src={props.setup.qr}
-          alt={mfa.qrAlt}
-          width={192}
-          height={192}
-        />
-      </div>
-      {props.setup.setupKey && (
-        <div className="grid gap-1.5">
-          <span className="text-xs font-semibold text-muted-foreground">
-            {mfa.setupKeyLabel}
-          </span>
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-secondary/40 px-3 py-2">
-            <code className="secret text-sm font-semibold">
-              {props.setup.setupKey}
-            </code>
-            <CopyButton value={props.setup.setupKey} />
-          </div>
-        </div>
-      )}
-      <FormErrorProvider error={props.done.error} errorId={errorId}>
-        <OtpField />
-      </FormErrorProvider>
-      {props.done.error && (
-        <FormErrorAlert id={errorId} error={props.done.error} />
-      )}
-      <Button disabled={props.pending} className="w-full">
-        {props.pending && (
-          <Loader2Icon
-            className="size-4 animate-spin motion-reduce:animate-none"
-            aria-hidden
-          />
-        )}
-        {props.pending ? mfa.verifying : mfa.confirmSetup}
-      </Button>
-    </form>
+      {props.footer}
+    </div>
   );
-}
-
-async function confirmSetup(
-  url: string | undefined,
-  form: FormData,
-): Promise<FormState> {
-  const code = form.get("code");
-  if (!url || typeof code !== "string") return { error: "mfaCodeRequired" };
-  try {
-    const response = await fetch(url, { method: "POST", body: code });
-    const data: unknown = await response.json();
-    return parseCodesResponse(data, "mfaConfirmationFailed");
-  } catch {
-    return { error: "connectionFailed" };
-  }
-}
-
-function bindSetup(url: string | undefined): FormAction {
-  return async (_state, form) => confirmSetup(url, form);
+  if (!props.withCard) return content;
+  return (
+    <Card aria-labelledby={titleId} className="w-full max-w-[32rem]">
+      <CardHeader className="gap-3">
+        {view !== "done" && <StepIndicator currentStep={meta.step} />}
+        <div className="grid gap-1.5">
+          <CardTitle as="h1" id={titleId} ref={headingRef} tabIndex={-1}>
+            {meta.title}
+          </CardTitle>
+          <CardDescription>{meta.description}</CardDescription>
+        </div>
+      </CardHeader>
+      <CardContent>{content}</CardContent>
+    </Card>
+  );
 }

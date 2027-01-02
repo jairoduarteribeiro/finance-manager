@@ -1,4 +1,5 @@
-import { ArrowLeftIcon, LockIcon } from "lucide-react";
+import { ArrowLeftIcon } from "lucide-react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
@@ -9,32 +10,68 @@ import {
   passwordChangeRedirect,
   verifyMfaPath,
 } from "@/modules/identity/composition";
-import {
-  Field,
-  IdentityForm,
-} from "@/modules/identity/presentation/components";
+import { ChangePasswordForm } from "@/modules/identity/presentation/change-password-form";
 import { PasswordChangeFields } from "@/modules/identity/presentation/interactive-fields";
 import { getMessages } from "@/modules/identity/presentation/messages";
 import { Panel } from "@/modules/identity/presentation/panel";
 import { Button } from "@/shared/presentation/ui/button";
 import { Separator } from "@/shared/presentation/ui/separator";
-import { changeAction } from "../actions";
+import { changeAction, verifyInlineAction } from "../actions";
 import { IdentityBoundary, LogoutButton } from "../identity-ui";
 
-function ChangePassword(props: { temporary: boolean; backHref: string }) {
+export const metadata: Metadata = {
+  title: getMessages().passwordChange.title,
+};
+
+function PasswordFooter(props: { temporary: boolean; backHref: string }) {
+  const { common } = getMessages();
+  if (props.temporary) return <LogoutButton className="w-full" />;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <Button variant="outline" asChild>
+        <Link href={props.backHref}>
+          <ArrowLeftIcon aria-hidden />
+          {common.back}
+        </Link>
+      </Button>
+      <LogoutButton variant="ghost" />
+    </div>
+  );
+}
+
+function passwordNotice(temporary: boolean, needsMfaStep: boolean) {
+  const { passwordChange } = getMessages();
+  if (!temporary) return passwordChange.otherSessionsNotice;
+  return needsMfaStep ? passwordChange.temporaryStepHint : null;
+}
+
+function ChangePassword(props: {
+  temporary: boolean;
+  needsMfaStep: boolean;
+  name: string;
+  username?: string;
+  backHref: string;
+}) {
   const { passwordChange, common } = getMessages();
+  const title = props.temporary
+    ? passwordChange.temporaryTitle
+    : passwordChange.title;
+  const description = props.temporary
+    ? passwordChange.temporaryPrompt
+    : passwordChange.description;
+  const notice = passwordNotice(props.temporary, props.needsMfaStep);
+
   return (
     <Panel
-      title={
-        props.temporary ? passwordChange.temporaryTitle : passwordChange.title
-      }
-      description={
-        props.temporary
-          ? passwordChange.temporaryPrompt
-          : passwordChange.description
-      }
+      className="my-auto w-full max-w-[29rem]"
+      title={title}
+      description={description}
     >
-      <IdentityForm
+      <p className="m-0 text-xs font-medium text-muted-foreground">
+        {common.accountContext(props.name, props.username)}
+      </p>
+      {notice && <p className="m-0 text-xs text-muted-foreground">{notice}</p>}
+      <ChangePasswordForm
         action={changeAction}
         label={passwordChange.submit}
         reverifyHref={
@@ -42,36 +79,22 @@ function ChangePassword(props: { temporary: boolean; backHref: string }) {
             ? undefined
             : verifyMfaPath(identityPaths.changePassword)
         }
+        verifyAction={props.temporary ? undefined : verifyInlineAction}
       >
-        {!props.temporary && (
-          <Field
-            label={common.currentPassword}
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            placeholder={common.currentPasswordPlaceholder}
-            icon={
-              <LockIcon
-                className="size-3.5 text-muted-foreground"
-                aria-hidden
-              />
-            }
+        {props.username && (
+          <input
+            type="text"
+            name="username"
+            autoComplete="username"
+            value={props.username}
+            readOnly
+            hidden
           />
         )}
-        <PasswordChangeFields />
-      </IdentityForm>
+        <PasswordChangeFields includeCurrentPassword={!props.temporary} />
+      </ChangePasswordForm>
       <Separator />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        {!props.temporary && (
-          <Button variant="outline" asChild>
-            <Link href={props.backHref}>
-              <ArrowLeftIcon aria-hidden />
-              {common.back}
-            </Link>
-          </Button>
-        )}
-        <LogoutButton />
-      </div>
+      <PasswordFooter temporary={props.temporary} backHref={props.backHref} />
     </Panel>
   );
 }
@@ -81,11 +104,13 @@ async function PasswordScreen() {
   if (!actor) redirect(identityPaths.signIn);
   const target = passwordChangeRedirect(actor, new Date());
   if (target) redirect(target);
-  const backHref = homePath(actor.accessProfile);
   return (
     <ChangePassword
       temporary={actor.temporaryPasswordUntil !== null}
-      backHref={backHref}
+      needsMfaStep={!actor.twoFactorEnabled}
+      name={actor.name}
+      username={actor.username}
+      backHref={homePath(actor.accessProfile)}
     />
   );
 }

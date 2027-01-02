@@ -11,8 +11,6 @@ type ChecklistLabels = {
   met: string;
   pending: string;
   unmet: string;
-  optionalMet: string;
-  optional: string;
 };
 
 function getCheckStyle(met: boolean, tone: CheckTone, labels: ChecklistLabels) {
@@ -21,7 +19,7 @@ function getCheckStyle(met: boolean, tone: CheckTone, labels: ChecklistLabels) {
       Icon: CheckCircle2Icon,
       colorClass:
         tone === "optional" ? "text-accent-foreground" : "text-success",
-      prefix: tone === "optional" ? labels.optionalMet : labels.met,
+      prefix: labels.met,
     };
   }
   if (tone === "error") {
@@ -34,7 +32,7 @@ function getCheckStyle(met: boolean, tone: CheckTone, labels: ChecklistLabels) {
   return {
     Icon: CircleIcon,
     colorClass: "text-muted-foreground",
-    prefix: tone === "optional" ? labels.optional : labels.pending,
+    prefix: labels.pending,
   };
 }
 

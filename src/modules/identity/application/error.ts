@@ -1,6 +1,7 @@
 export type IdentityErrorCode =
   | "signInRequired"
   | "signInFailed"
+  | "recoveryFailed"
   | "tryAgainLater"
   | "duplicateAccount"
   | "invalidAccountDetails"

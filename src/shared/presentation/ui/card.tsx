@@ -33,12 +33,12 @@ export function CardTitle({
   ...props
 }: ComponentProps<"h2"> & { as?: CardHeadingTag }) {
   const sizeClass =
-    Heading === "h1" ? "text-3xl sm:text-4xl" : "text-xl sm:text-2xl";
+    Heading === "h1" ? "text-2xl sm:text-[1.75rem]" : "text-xl sm:text-2xl";
   return (
     <Heading
       data-slot="card-title"
       className={cn(
-        "m-0 leading-tight font-semibold tracking-tight",
+        "m-0 leading-tight font-semibold tracking-tight text-balance",
         sizeClass,
         className,
       )}
@@ -51,7 +51,7 @@ export function CardDescription({ className, ...props }: ComponentProps<"p">) {
   return (
     <p
       data-slot="card-description"
-      className={cn("m-0 text-sm text-muted-foreground", className)}
+      className={cn("m-0 text-sm text-pretty text-muted-foreground", className)}
       {...props}
     />
   );

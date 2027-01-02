@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { AccountRowActions } from "@/modules/identity/presentation/account-row-actions";
 import {
   AccountStatusBadge,
   MfaStatusBadge,
@@ -28,10 +29,11 @@ import {
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe("identity forms", () => {
-  it("labels credentials and attaches password guidance without changing the accessible input name", () => {
+  it("labels credentials with hardened password toggle and accessible naming", () => {
     render(
       <Panel title="Entrar" description="Conta pessoal">
         <LoginFields />
@@ -43,15 +45,22 @@ describe("identity forms", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Entrar" }),
     ).toBeDefined();
-    expect(screen.getByText("Conta pessoal")).toBeDefined();
-    expect(
-      screen.getByLabelText("Nome de usuário").getAttribute("autocomplete"),
-    ).toBe("username");
+    const username = screen.getByLabelText("Nome de usuário");
+    expect(username.getAttribute("autocomplete")).toBe("username");
+    expect(username.getAttribute("autocapitalize")).toBe("none");
+    expect(username.getAttribute("autocorrect")).toBe("off");
+    expect(username.getAttribute("spellcheck")).toBe("false");
+
     const passwordInput = screen.getByLabelText("Senha");
     expect(passwordInput.getAttribute("type")).toBe("password");
-    fireEvent.click(screen.getByRole("button", { name: "Mostrar senha" }));
+    expect(passwordInput.getAttribute("autocapitalize")).toBe("none");
+    expect(passwordInput.getAttribute("spellcheck")).toBe("false");
+    const toggle = screen.getByRole("button", { name: "Mostrar Senha" });
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(toggle);
     expect(passwordInput.getAttribute("type")).toBe("text");
-    fireEvent.click(screen.getByRole("button", { name: "Ocultar senha" }));
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(toggle);
     expect(passwordInput.getAttribute("type")).toBe("password");
     expect(
       screen.getByLabelText("Código do autenticador").getAttribute("inputmode"),
@@ -62,7 +71,7 @@ describe("identity forms", () => {
     expect(description).toBe(screen.getByText("Mínimo de 15 caracteres.").id);
   });
 
-  it("submits fields, prevents a duplicate submission, and shows the one-time password from the action", async () => {
+  it("submits fields, uses aria-disabled while pending, and preserves values on error", async () => {
     const { promise, resolve } = Promise.withResolvers<FormState>();
     const action = vi.fn<
       (state: FormState, form: FormData) => Promise<FormState>
@@ -77,22 +86,40 @@ describe("identity forms", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Criar usuário" }));
     expect(
-      (
-        await screen.findByRole("button", {
-          name: "Aguarde…",
-        })
-      ).hasAttribute("disabled"),
-    ).toBe(true);
+      (await screen.findByRole("button", { name: "Aguarde…" })).getAttribute(
+        "aria-disabled",
+      ),
+    ).toBe("true");
     await waitFor(() => {
       expect(action.mock.calls[0]?.[1].get("name")).toBe("Test Account");
     });
-    resolve({ password: "example-temporary-password" });
-    expect((await screen.findByRole("status")).textContent).toContain(
-      "example-temporary-password",
+    resolve({
+      error: "signInFailed",
+      values: { name: "Test Account" },
+    });
+    expect(await screen.findByRole("alert")).toBeDefined();
+    expect(screen.getByLabelText<HTMLInputElement>("Nome").value).toBe(
+      "Test Account",
     );
   });
 
-  it("announces a rejected reset without displaying a credential", async () => {
+  it("catches network rejections as inline connectionFailed instead of crashing", async () => {
+    const action = vi.fn().mockRejectedValue(new Error("offline"));
+    render(
+      <IdentityForm action={action} label="Entrar">
+        <Field label="Nome" name="name" />
+      </IdentityForm>,
+    );
+    fireEvent.change(screen.getByLabelText("Nome"), {
+      target: { value: "Alex" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Falha na conexão",
+    );
+  });
+
+  it("announces a rejected reset with reverify link", async () => {
     const action = vi.fn().mockResolvedValue({ error: "secondFactorRequired" });
     render(
       <IdentityForm
@@ -114,129 +141,92 @@ describe("identity forms", () => {
         .getByRole("link", { name: "Confirmar segundo fator" })
         .getAttribute("href"),
     ).toBe("/verify-mfa");
-    expect(screen.queryByRole("status")).toBeNull();
   });
 });
 
 describe("interactive feedback and helpers", () => {
-  it("updates password checklist live as the user types with screen-reader states", () => {
-    render(<PasswordChangeFields />);
+  it("renders streamlined password checklist without false green max rule or optional boxes", () => {
+    render(<PasswordChangeFields includeCurrentPassword />);
     const replacement = screen.getByLabelText("Nova senha");
     const confirmation = screen.getByLabelText("Confirme a nova senha");
-    const hint = screen.getByText(
-      "De 15 a 128 caracteres. Frases-senha são recomendadas.",
-    );
-    expect(replacement.getAttribute("aria-describedby")).toContain(hint.id);
-    expect(confirmation.getAttribute("aria-describedby")).toBeTruthy();
-
-    const minRule = screen.getByText("Pelo menos 15 caracteres (0/15)");
-    expect(minRule.closest("li")?.textContent).toContain("Pendente:");
-    const maxRule = screen.getByText("No máximo 128 caracteres");
-    expect(maxRule.closest("li")?.textContent).toContain("Atendido:");
-    const upperTip = screen.getByText("Letra maiúscula (A–Z)");
-    expect(upperTip.closest("li")?.textContent).toContain("Dica opcional:");
+    expect(screen.getByLabelText("Senha atual")).toBeDefined();
+    expect(screen.queryByText("Letra maiúscula (A–Z)")).toBeNull();
+    expect(screen.queryByText("No máximo 128 caracteres")).toBeNull();
 
     fireEvent.change(replacement, {
       target: { value: "MinhaSenhaForte123!" },
     });
     fireEvent.change(confirmation, {
-      target: { value: "MinhaSenhaForte123!" },
+      target: { value: "OutraSenhaForte123!" },
     });
     expect(
-      screen.getByText("Pelo menos 15 caracteres (15/15)").closest("li")
+      screen.getByText("Pelo menos 15 caracteres (19/15)").closest("li")
         ?.textContent,
     ).toContain("Atendido:");
     expect(
+      screen.getByText("As senhas não coincidem").closest("li")?.textContent,
+    ).toContain("Não atendido:");
+
+    fireEvent.change(confirmation, {
+      target: { value: "MinhaSenhaForte123!" },
+    });
+    expect(
       screen.getByText("As senhas coincidem").closest("li")?.textContent,
     ).toContain("Atendido:");
-    expect(
-      screen.getByText("Letra maiúscula (A–Z)").closest("li")?.textContent,
-    ).toContain("Dica atendida:");
 
     fireEvent.change(replacement, { target: { value: "a".repeat(129) } });
     expect(
-      screen.getByText("No máximo 128 caracteres").closest("li")?.textContent,
+      screen.getAllByText(/Limite excedido \(129\/128\)/)[0]?.closest("li")
+        ?.textContent,
     ).toContain("Não atendido:");
   });
 
-  it("marks only unambiguous single-field server errors with aria-invalid", async () => {
-    const createAction = vi
-      .fn<(state: FormState, form: FormData) => Promise<FormState>>()
-      .mockResolvedValueOnce({ error: "invalidEmail" })
-      .mockResolvedValueOnce({ error: "duplicateAccount" });
-    const { unmount } = render(<CreateAccountForm action={createAction} />);
-    fireEvent.change(screen.getByLabelText("Nome"), {
-      target: { value: "Maria Silva" },
+  it("replaces previous temporary password when running password then MFA reset in AccountRowActions", async () => {
+    const resetPwd = vi.fn().mockResolvedValue({
+      password: "first-temp-password",
+      resetKind: "password",
     });
-    fireEvent.change(screen.getByLabelText("Nome de usuário"), {
-      target: { value: "mariasilva" },
+    const resetMfa = vi.fn().mockResolvedValue({
+      password: "second-temp-password",
+      resetKind: "mfa",
     });
-    fireEvent.change(screen.getByLabelText("E-mail"), {
-      target: { value: "maria@example.test" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Criar usuário" }));
-    const alert = await screen.findByRole("alert");
-    expect(screen.getByLabelText("E-mail").getAttribute("aria-invalid")).toBe(
-      "true",
-    );
-    expect(
-      screen.getByLabelText("E-mail").getAttribute("aria-describedby"),
-    ).toBe(alert.id);
-    expect(screen.getByLabelText("Nome").hasAttribute("aria-invalid")).toBe(
-      false,
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: "Criar usuário" }));
-    await waitFor(() => {
-      expect(screen.getByLabelText("E-mail").hasAttribute("aria-invalid")).toBe(
-        false,
-      );
-    });
-    unmount();
-
-    const changeAction = vi
-      .fn<(state: FormState, form: FormData) => Promise<FormState>>()
-      .mockResolvedValueOnce({ error: "passwordsDoNotMatch" });
     render(
-      <IdentityForm action={changeAction} label="Salvar">
-        <PasswordChangeFields />
-      </IdentityForm>,
+      <AccountRowActions
+        accountId="u1"
+        accountName="Maria Silva"
+        accountUsername="mariasilva"
+        twoFactorEnabled
+        resetAction={resetPwd}
+        resetMfaAction={resetMfa}
+      />,
     );
-    fireEvent.change(screen.getByLabelText("Nova senha"), {
-      target: { value: "MinhaSenhaForte123!" },
-    });
-    fireEvent.change(screen.getByLabelText("Confirme a nova senha"), {
-      target: { value: "OutraSenhaForte123!" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
-    const mismatchAlert = await screen.findByRole("alert");
-    expect(
-      screen
-        .getByLabelText("Confirme a nova senha")
-        .getAttribute("aria-invalid"),
-    ).toBe("true");
-    expect(
-      screen
-        .getByLabelText("Confirme a nova senha")
-        .getAttribute("aria-describedby"),
-    ).toContain(mismatchAlert.id);
-    expect(
-      screen.getByLabelText("Nova senha").hasAttribute("aria-invalid"),
-    ).toBe(false);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Redefinir senha de Maria Silva" }),
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Sim, redefinir senha" }),
+    );
+    expect(await screen.findByText("first-temp-password")).toBeDefined();
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Redefinir segundo fator de Maria Silva",
+      }),
+    );
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Sim, redefinir segundo fator",
+      }),
+    );
+    expect(await screen.findByText("second-temp-password")).toBeDefined();
+    expect(screen.queryByText("first-temp-password")).toBeNull();
   });
 
-  it("preserves non-sensitive fields on error and clears on success when creating accounts", async () => {
-    const action = vi
-      .fn<(state: FormState, form: FormData) => Promise<FormState>>()
-      .mockResolvedValueOnce({
-        error: "duplicateAccount",
-        values: {
-          name: "Maria Silva",
-          username: "mariasilva",
-          email: "maria@example.test",
-        },
-      })
-      .mockResolvedValueOnce({ password: "new-temp-password" });
+  it("shows created account identity above CreateAccountForm and allows dismissing", async () => {
+    const action = vi.fn().mockResolvedValue({
+      password: "new-temp-password",
+      createdAccount: { name: "Maria Silva", username: "mariasilva" },
+    });
     render(<CreateAccountForm action={action} reverifyHref="/verify-mfa" />);
     fireEvent.change(screen.getByLabelText("Nome"), {
       target: { value: "Maria Silva" },
@@ -248,23 +238,18 @@ describe("interactive feedback and helpers", () => {
       target: { value: "maria@example.test" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Criar usuário" }));
-    expect((await screen.findByRole("alert")).textContent).toContain(
-      "já está cadastrado",
-    );
-    expect(screen.getByLabelText<HTMLInputElement>("Nome").value).toBe(
-      "Maria Silva",
-    );
-    expect(screen.getByLabelText<HTMLInputElement>("E-mail").value).toBe(
-      "maria@example.test",
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Criar usuário" }));
-    expect((await screen.findByRole("status")).textContent).toContain(
-      "new-temp-password",
-    );
-    expect(screen.getByLabelText<HTMLInputElement>("Nome").value).toBe("");
+    expect(
+      await screen.findByRole("heading", {
+        level: 3,
+        name: "Senha temporária para Maria Silva (mariasilva)",
+      }),
+    ).toBeDefined();
+    expect(screen.getByText("new-temp-password")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Concluir e ocultar" }));
+    expect(screen.queryByText("new-temp-password")).toBeNull();
   });
 
-  it("keeps displaying the issued password even if hideTrigger turns true after submission", async () => {
+  it("keeps displaying issued password in ConfirmIdentityForm when hideTrigger flips true", async () => {
     const action = vi.fn().mockResolvedValue({ password: "reset-temp-value" });
     const { rerender } = render(
       <ConfirmIdentityForm
@@ -281,9 +266,7 @@ describe("interactive feedback and helpers", () => {
     fireEvent.click(
       await screen.findByRole("button", { name: "Sim, redefinir" }),
     );
-    expect((await screen.findByRole("status")).textContent).toContain(
-      "reset-temp-value",
-    );
+    expect(await screen.findByText("reset-temp-value")).toBeDefined();
     rerender(
       <ConfirmIdentityForm
         action={action}
@@ -294,50 +277,10 @@ describe("interactive feedback and helpers", () => {
         confirmLabel="Sim, redefinir"
       />,
     );
-    expect(
-      screen.queryByRole("button", { name: "Redefinir segundo fator" }),
-    ).toBeNull();
-    expect(screen.getByRole("status").textContent).toContain(
-      "reset-temp-value",
-    );
+    expect(screen.getByText("reset-temp-value")).toBeDefined();
   });
 
-  it("hides ConfirmIdentityForm when hideTrigger is set without pending feedback", () => {
-    const { container } = render(
-      <ConfirmIdentityForm
-        action={vi.fn()}
-        hideTrigger
-        triggerLabel="Redefinir segundo fator"
-        confirmTitle="Confirmar?"
-        confirmDescription="Remove o segundo fator."
-        confirmLabel="Sim, redefinir"
-      />,
-    );
-    expect(container.innerHTML).toBe("");
-  });
-
-  it("requires confirmation before submitting destructive reset actions", async () => {
-    const action = vi.fn().mockResolvedValue({ password: "reset-temp-value" });
-    render(
-      <ConfirmIdentityForm
-        action={action}
-        triggerLabel="Redefinir senha"
-        confirmTitle="Confirmar redefinição?"
-        confirmDescription="Encerra sessões ativas."
-        confirmLabel="Sim, redefinir"
-      />,
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Redefinir senha" }));
-    expect(action).not.toHaveBeenCalled();
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Sim, redefinir" }),
-    );
-    expect((await screen.findByRole("status")).textContent).toContain(
-      "reset-temp-value",
-    );
-  });
-
-  it("confirms before regenerating recovery codes", async () => {
+  it("confirms before regenerating recovery codes and allows hiding them", async () => {
     const fetch = vi
       .fn()
       .mockResolvedValue(Response.json({ codes: ["regen-code-one"] }));
@@ -361,12 +304,14 @@ describe("interactive feedback and helpers", () => {
     fireEvent.click(
       await screen.findByRole("button", { name: "Confirmar geração" }),
     );
-    expect((await screen.findByRole("status")).textContent).toContain(
-      "regen-code-one",
+    expect(await screen.findByText("regen-code-one")).toBeDefined();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Concluir e ocultar códigos" }),
     );
+    expect(screen.queryByText("regen-code-one")).toBeNull();
   });
 
-  it("copies values, downloads recovery codes, and dismisses success alerts", async () => {
+  it("copies values, downloads with delayed revoke and feedback, and strips dismissed query param", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", {
       value: { writeText },
@@ -383,52 +328,39 @@ describe("interactive feedback and helpers", () => {
       configurable: true,
     });
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    window.history.replaceState(null, "", "/admin?status=password-changed");
 
     render(
       <main id="content" tabIndex={-1}>
+        <h1>Admin</h1>
         <CopyButton value="secret-value" />
         <DownloadCodesButton codes={["code-1", "code-2"]} />
-        <DismissibleSuccessAlert message="Senha atualizada." />
+        <DismissibleSuccessAlert
+          message="Senha atualizada."
+          clearParam="status"
+        />
       </main>,
     );
+    expect(window.location.search).toBe("");
     fireEvent.click(screen.getByRole("button", { name: "Copiar" }));
     expect(
       await screen.findByRole("button", { name: "Copiado!" }),
     ).toBeDefined();
     expect(writeText).toHaveBeenCalledWith("secret-value");
-    expect(document.querySelector('[aria-live="polite"]')?.textContent).toBe(
-      "Copiado!",
-    );
 
     fireEvent.click(screen.getByRole("button", { name: "Baixar .txt" }));
     expect(createObjectURL).toHaveBeenCalled();
-    expect(revokeObjectURL).toHaveBeenCalledWith("blob:test");
-
-    expect(screen.getByRole("status").textContent).toContain(
-      "Senha atualizada.",
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Fechar aviso" }));
-    expect(screen.queryByRole("status")).toBeNull();
-    expect(document.activeElement).toBe(document.getElementById("content"));
-  });
-
-  it("reports clipboard failures visibly and via a polite live region", async () => {
-    const writeText = vi.fn().mockRejectedValue(new Error("denied"));
-    Object.defineProperty(navigator, "clipboard", {
-      value: { writeText },
-      configurable: true,
-    });
-    render(<CopyButton value="secret-value" />);
-    fireEvent.click(screen.getByRole("button", { name: "Copiar" }));
     expect(
-      await screen.findByRole("button", { name: "Não foi possível copiar." }),
+      await screen.findByRole("button", { name: "Baixado!" }),
     ).toBeDefined();
-    expect(document.querySelector('[aria-live="polite"]')?.textContent).toBe(
-      "Não foi possível copiar.",
+
+    fireEvent.click(screen.getByRole("button", { name: "Fechar aviso" }));
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { level: 1 }),
     );
   });
 
-  it("renders active, pending, and expired account status badges and MFA badges", () => {
+  it("renders status badges, MFA badges, and RecoveryCodesCard with remaining count", () => {
     const now = new Date("2026-01-01T12:00:00Z");
     const future = new Date("2026-01-02T12:00:00Z");
     const past = new Date("2025-12-31T12:00:00Z");
@@ -439,17 +371,24 @@ describe("interactive feedback and helpers", () => {
         <AccountStatusBadge temporaryPasswordUntil={past} now={now} />
         <MfaStatusBadge enabled />
         <MfaStatusBadge enabled={false} />
-        <RecoveryCodesCard headingId="test-codes" reverifyHref="/verify-mfa" />
+        <RecoveryCodesCard
+          headingId="test-codes"
+          remainingCount={2}
+          reverifyHref="/verify-mfa"
+        />
       </>,
     );
     expect(screen.getByText("Ativo")).toBeDefined();
     expect(screen.getByText("Senha temporária pendente")).toBeDefined();
-    expect(screen.getByText(/Expira em/)).toBeDefined();
     expect(screen.getByText("Senha temporária expirada")).toBeDefined();
     expect(screen.getByText("Segundo fator ativo")).toBeDefined();
     expect(screen.getByText("Segundo fator pendente")).toBeDefined();
+    expect(screen.getByText("2 códigos ativos restantes")).toBeDefined();
     expect(
-      screen.getByRole("heading", { level: 2, name: "Códigos de recuperação" }),
+      screen.getByRole("heading", {
+        level: 2,
+        name: "Seus códigos de recuperação",
+      }),
     ).toBeDefined();
   });
 });

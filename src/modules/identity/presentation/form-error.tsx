@@ -9,6 +9,7 @@ const FIELD_ERRORS: Partial<Record<FormErrorCode, string>> = {
   invalidUsername: "username",
   invalidEmail: "email",
   invalidCurrentPassword: "password",
+  mfaSetupFailed: "password",
   invalidPasswordLength: "replacement",
   passwordUnchanged: "replacement",
   compromisedPassword: "replacement",
@@ -18,9 +19,17 @@ const FIELD_ERRORS: Partial<Record<FormErrorCode, string>> = {
   mfaCodeRequired: "code",
 };
 
+const GROUP_ERROR_FIELDS: Partial<Record<FormErrorCode, readonly string[]>> = {
+  signInFailed: ["username", "password"],
+  recoveryFailed: ["username", "password", "code"],
+  duplicateAccount: ["username", "email"],
+};
+
 type FormErrorContextValue = {
   error?: FormErrorCode;
   errorId?: string;
+  values?: Record<string, string>;
+  onFieldChange?: () => void;
 };
 
 const FormErrorContext = createContext<FormErrorContextValue>({});
@@ -28,15 +37,26 @@ const FormErrorContext = createContext<FormErrorContextValue>({});
 export function FormErrorProvider(props: {
   error?: FormErrorCode;
   errorId?: string;
+  values?: Record<string, string>;
+  onFieldChange?: () => void;
   children: ReactNode;
 }) {
   return (
     <FormErrorContext.Provider
-      value={{ error: props.error, errorId: props.errorId }}
+      value={{
+        error: props.error,
+        errorId: props.errorId,
+        values: props.values,
+        onFieldChange: props.onFieldChange,
+      }}
     >
       {props.children}
     </FormErrorContext.Provider>
   );
+}
+
+export function useFormContextState() {
+  return useContext(FormErrorContext);
 }
 
 export function useFieldError(fieldName: string): {
@@ -44,10 +64,15 @@ export function useFieldError(fieldName: string): {
   errorId?: string;
 } {
   const context = useContext(FormErrorContext);
-  if (!context.error || FIELD_ERRORS[context.error] !== fieldName) {
-    return { invalid: false };
+  if (!context.error) return { invalid: false };
+  if (FIELD_ERRORS[context.error] === fieldName) {
+    return { invalid: true, errorId: context.errorId };
   }
-  return { invalid: true, errorId: context.errorId };
+  const group = GROUP_ERROR_FIELDS[context.error];
+  if (group?.includes(fieldName)) {
+    return { invalid: false, errorId: context.errorId };
+  }
+  return { invalid: false };
 }
 
 export function mergeDescribedBy(

@@ -54,7 +54,7 @@ export function ThemePicker() {
     <div className="flex items-center gap-2 text-sm">
       <span
         aria-hidden="true"
-        className="hidden sm:inline sm:text-muted-foreground"
+        className="text-xs text-muted-foreground sm:text-sm"
       >
         {shell.themeLabel}
       </span>

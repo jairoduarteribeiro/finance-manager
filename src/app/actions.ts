@@ -4,12 +4,15 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import {
+  access,
   authenticate,
   beginMfa,
   changePassword,
   createAccount,
+  destinationWithReason,
   identityPaths,
   publicIdentityError,
+  recentVerificationExpiresAt,
   recover,
   resetPassword,
   resetSecondFactor,
@@ -49,10 +52,30 @@ export async function loginAction(_state: FormState, form: FormData) {
 }
 
 export async function verifyAction(_state: FormState, form: FormData) {
-  const next = safeMfaNextPath(field(form, "next"));
+  const rawNext = field(form, "next");
+  const next = safeMfaNextPath(rawNext);
   return submit(async () => {
     await verifyMfa(field(form, "code"), false);
+    if (next === identityPaths.access) {
+      const current = await access();
+      if (current) return destinationWithReason(current, new Date());
+    }
+    if (next === identityPaths.financialWorkspace) {
+      return `${next}?status=mfa-verified`;
+    }
     return next;
+  });
+}
+
+export async function verifyInlineAction(_state: FormState, form: FormData) {
+  return submit(async () => {
+    await verifyMfa(field(form, "code"), false);
+    const current = await access();
+    const expiresAt = current ? recentVerificationExpiresAt(current) : null;
+    return {
+      verified: true,
+      ...(expiresAt ? { verifiedUntil: expiresAt.toISOString() } : {}),
+    };
   });
 }
 
@@ -79,7 +102,13 @@ export async function createAction(_state: FormState, form: FormData) {
   return submit(async () => {
     const password = await createAccount(details);
     revalidatePath(identityPaths.admin);
-    return { password };
+    return {
+      password,
+      createdAccount: {
+        name: details.name.trim(),
+        username: details.username.trim().toLowerCase(),
+      },
+    };
   }, details);
 }
 
@@ -87,7 +116,7 @@ export async function resetAction(_state: FormState, form: FormData) {
   return submit(async () => {
     const password = await resetPassword(field(form, "userId"));
     revalidatePath(identityPaths.admin);
-    return { password };
+    return { password, resetKind: "password" };
   });
 }
 
@@ -95,7 +124,7 @@ export async function resetMfaAction(_state: FormState, form: FormData) {
   return submit(async () => {
     const password = await resetSecondFactor(field(form, "userId"));
     revalidatePath(identityPaths.admin);
-    return { password };
+    return { password, resetKind: "mfa" };
   });
 }
 

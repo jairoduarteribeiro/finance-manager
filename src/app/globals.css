@@ -203,4 +203,28 @@
 
 .qr {
   border-radius: var(--radius-md);
+  image-rendering: pixelated;
+}
+
+@media print {
+  header,
+  .skip,
+  [data-print-hidden="true"] {
+    display: none !important;
+  }
+
+  body,
+  main,
+  [data-slot="card"],
+  [data-print-area="recovery-codes"] {
+    background: #ffffff !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    border-color: #cccccc !important;
+  }
+
+  main {
+    padding: 0 !important;
+    display: block !important;
+  }
 }

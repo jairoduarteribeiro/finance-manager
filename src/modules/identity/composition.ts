@@ -6,7 +6,13 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { database } from "@/shared/infrastructure/database";
-import { destination, identityPaths } from "./application/access";
+import {
+  destination,
+  destinationWithReason,
+  identityPaths,
+  signInReasonPath,
+  type SessionAccess,
+} from "./application/access";
 import { ProvisionAccounts } from "./application/provision";
 import { ADMIN_IDLE } from "./domain/policy";
 import { accountWriter } from "./infrastructure/account-store";
@@ -24,20 +30,27 @@ import {
 import { login } from "./infrastructure/login";
 import { challengeSeconds, recoverFactor } from "./infrastructure/mfa";
 import { CHALLENGE_COOKIE } from "./infrastructure/mfa-next";
-import { getAccess } from "./infrastructure/sessions";
+import { getAccess, getAccessState } from "./infrastructure/sessions";
 
 export {
+  canIssueRecoveryCodes,
   destination,
+  destinationWithReason,
   identityPaths,
   freshAdministrator,
+  freshFactor,
   homePath,
   passwordChangeRedirect,
+  recentVerificationExpiresAt,
   safeMfaNextPath,
+  signInReason,
+  signInReasonPath,
   verifyMfaPath,
 } from "./application/access";
 export { hasVerifiedTwoFactor } from "./infrastructure/mfa";
 export {
   beginMfa,
+  hasActiveChallenge,
   regenerateRecoveryCodes,
   verifyMfa,
 } from "./infrastructure/mfa-next";
@@ -66,15 +79,29 @@ export async function access() {
   return getAccess(await headers());
 }
 
+export async function accessState() {
+  return getAccessState(await headers());
+}
+
 async function requireAccess() {
   const session = await access();
   if (!session) throw new IdentityError("signInRequired");
   return session;
 }
 
+export async function resolveAccessTarget() {
+  const state = await accessState();
+  if (state.kind === "active") {
+    return destinationWithReason(state.access, new Date());
+  }
+  if (state.kind === "expired") {
+    return signInReasonPath(state.reason);
+  }
+  return identityPaths.signIn;
+}
+
 export async function goToAccount(): Promise<never> {
-  const session = await access();
-  redirect(session ? destination(session, new Date()) : identityPaths.signIn);
+  redirect(await resolveAccessTarget());
 }
 
 export async function authenticate(username: string, password: string) {
@@ -107,7 +134,7 @@ export async function recover(
 ) {
   const name = username.trim().toLowerCase();
   if (!(await attempt("recovery", name, await headers())))
-    throw new IdentityError("signInFailed");
+    throw new IdentityError("recoveryFailed");
   const recovered = await recoverFactor({
     username: name,
     password,
@@ -115,7 +142,7 @@ export async function recover(
   });
   if (!recovered) {
     await recordFailure("mfa.recovery_failed");
-    throw new IdentityError("signInFailed");
+    throw new IdentityError("recoveryFailed");
   }
   await createRecoverySession({
     ...recovered,
@@ -139,7 +166,6 @@ export async function changePassword(
     { ...actor, temporaryPasswordUntil: null },
     new Date(),
   );
-  if (isMandatory) return target;
   return `${target}?status=password-changed`;
 }
 
@@ -159,10 +185,11 @@ export async function resetSecondFactor(userId: string) {
   return provision.resetMfa(await requireAccess(), userId);
 }
 
-export async function listAccounts() {
-  const session = await access();
-  if (!session || destination(session, new Date()) !== identityPaths.admin)
-    redirect(identityPaths.access);
+export async function listAccounts(existingSession?: SessionAccess | null) {
+  const session = existingSession ?? (await access());
+  if (!session) redirect(identityPaths.signIn);
+  const target = destinationWithReason(session, new Date());
+  if (target !== identityPaths.admin) redirect(target);
   return database().user.findMany({
     where: { accessProfile: "user" },
     select: {

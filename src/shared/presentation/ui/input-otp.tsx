@@ -17,7 +17,7 @@ export function InputOTP({
     <OTPInput
       data-slot="input-otp"
       containerClassName={cn(
-        "flex w-full max-w-[18.5rem] flex-wrap items-center gap-1 sm:gap-2 has-disabled:opacity-50",
+        "group/otp flex w-full max-w-[22rem] flex-nowrap items-center justify-center gap-1.5 sm:gap-2 has-disabled:opacity-50",
         containerClassName,
       )}
       className={cn("disabled:cursor-not-allowed", className)}
@@ -30,6 +30,7 @@ export function InputOTPGroup({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       data-slot="input-otp-group"
+      aria-hidden="true"
       className={cn("flex min-w-0 flex-1 items-center", className)}
       {...props}
     />
@@ -48,7 +49,7 @@ export function InputOTPSlot({
       data-slot="input-otp-slot"
       data-active={slot.isActive}
       className={cn(
-        "relative flex h-11 max-w-11 min-w-0 flex-1 items-center justify-center border-y border-r border-input bg-card font-mono text-lg font-semibold text-foreground transition-colors first:rounded-l-md first:border-l last:rounded-r-md data-[active=true]:z-10 data-[active=true]:border-ring data-[active=true]:outline-2 data-[active=true]:-outline-offset-2 data-[active=true]:outline-ring",
+        "relative flex min-h-11 min-w-0 flex-1 items-center justify-center border-y border-r border-input bg-card py-1.5 font-mono text-lg font-semibold text-foreground transition-colors group-has-[input[aria-invalid=true]]/otp:border-destructive first:rounded-l-md first:border-l last:rounded-r-md data-[active=true]:z-10 data-[active=true]:border-ring data-[active=true]:outline-2 data-[active=true]:-outline-offset-2 data-[active=true]:outline-ring",
         className,
       )}
       {...props}

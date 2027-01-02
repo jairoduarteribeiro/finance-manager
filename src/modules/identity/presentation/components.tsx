@@ -1,20 +1,22 @@
 "use client";
 
-import { Loader2Icon, LockIcon, UserIcon } from "lucide-react";
-import { useActionState, useId, type ReactNode } from "react";
+import { Loader2Icon } from "lucide-react";
+import {
+  useActionState,
+  useId,
+  useState,
+  type ReactNode,
+  type SubmitEvent,
+} from "react";
 
 import { Button } from "@/shared/presentation/ui/button";
-import { Input } from "@/shared/presentation/ui/input";
-import { Label } from "@/shared/presentation/ui/label";
-import {
-  FormErrorProvider,
-  mergeDescribedBy,
-  useFieldError,
-} from "./form-error";
+import { Field, LoginFields } from "./fields";
+import { FormErrorProvider } from "./form-error";
 import { FormErrorAlert, TemporaryPasswordNotice } from "./form-feedback";
 import { useMessages } from "./locale";
 import type { FormErrorCode } from "./messages";
-import { PasswordInput } from "./password-input";
+
+export { Field, LoginFields };
 
 export type FormState = {
   error?: FormErrorCode;
@@ -22,7 +24,13 @@ export type FormState = {
   codes?: string[];
   qr?: string;
   setupKey?: string;
+  totpUri?: string;
   values?: Record<string, string>;
+  verified?: boolean;
+  verifiedUntil?: string;
+  createdAccount?: { name: string; username: string };
+  resetKind?: "password" | "mfa";
+  submitCount?: number;
 };
 
 export type FormAction = (
@@ -30,125 +38,180 @@ export type FormAction = (
   data: FormData,
 ) => Promise<FormState>;
 
-export function Field(props: {
-  label: string;
-  name: string;
-  autoComplete?: string;
-  type?: string;
-  hint?: string;
-  placeholder?: string;
-  defaultValue?: string;
-  icon?: ReactNode;
-}) {
-  const id = useId();
-  const fieldError = useFieldError(props.name);
-  const hintId = props.hint ? `${id}-hint` : undefined;
-  const isPassword = props.type === "password";
-  const shared = {
-    id,
-    required: true,
-    name: props.name,
-    autoComplete: props.autoComplete,
-    placeholder: props.placeholder,
-    defaultValue: props.defaultValue,
-    "aria-invalid": fieldError.invalid || undefined,
-    "aria-describedby": mergeDescribedBy(hintId, fieldError.errorId),
-  };
+const OTP_DIGITS = 6;
 
+function isRedirectError(error: unknown): boolean {
+  if (!error || typeof error !== "object" || !("digest" in error)) {
+    return false;
+  }
   return (
-    <div className="grid gap-1.5">
-      <Label htmlFor={id}>
-        {props.icon}
-        {props.label}
-      </Label>
-      {isPassword ? (
-        <PasswordInput {...shared} />
-      ) : (
-        <Input
-          {...shared}
-          type={props.type ?? "text"}
-          inputMode={
-            props.autoComplete === "one-time-code" ? "numeric" : undefined
-          }
-        />
-      )}
-      {props.hint && (
-        <small
-          id={hintId}
-          className="text-xs font-normal text-muted-foreground"
-        >
-          {props.hint}
-        </small>
-      )}
-    </div>
+    typeof error.digest === "string" &&
+    error.digest.startsWith("NEXT_REDIRECT;")
   );
+}
+
+function inputError(input: HTMLInputElement): FormErrorCode | null {
+  if (input.type === "hidden" || input.disabled) return null;
+  if (input.value.trim().length === 0)
+    return input.name === "code" ? "mfaCodeMustHaveSixDigits" : "fieldRequired";
+  if (
+    input.name === "code" &&
+    input.value.replace(/\D/g, "").length !== OTP_DIGITS
+  )
+    return "mfaCodeMustHaveSixDigits";
+  return null;
+}
+
+function validateRequiredFields(form: HTMLFormElement): FormErrorCode | null {
+  for (const input of form.querySelectorAll<HTMLInputElement>(
+    "input[required]",
+  )) {
+    const error = inputError(input);
+    if (error) {
+      input.focus();
+      return error;
+    }
+  }
+  return null;
+}
+
+async function runAction(
+  action: FormAction,
+  prev: FormState,
+  data: FormData,
+): Promise<FormState> {
+  const submitCount = (prev.submitCount ?? 0) + 1;
+  try {
+    return { ...(await action(prev, data)), submitCount };
+  } catch (error) {
+    if (isRedirectError(error)) throw error;
+    const username = data.get("username");
+    return {
+      error: "connectionFailed",
+      submitCount,
+      ...(typeof username === "string" ? { values: { username } } : {}),
+    };
+  }
+}
+
+function SubmitButton(props: {
+  label: string;
+  busyLabel: string;
+  pending: boolean;
+  secondary?: boolean;
+}) {
+  return (
+    <>
+      <Button
+        variant={props.secondary ? "outline" : "default"}
+        type="submit"
+        aria-disabled={props.pending}
+        className="w-full"
+      >
+        {props.pending && (
+          <Loader2Icon
+            className="size-4 animate-spin motion-reduce:animate-none"
+            aria-hidden
+          />
+        )}
+        {props.pending ? props.busyLabel : props.label}
+      </Button>
+      <span className="sr-only" role="status" aria-live="polite">
+        {props.pending ? props.busyLabel : ""}
+      </span>
+    </>
+  );
+}
+
+function resolveVisibleError(input: {
+  clientError?: FormErrorCode;
+  serverError?: FormErrorCode;
+  hiddenCount: number | null;
+  submitCount?: number;
+}) {
+  if (input.clientError) return input.clientError;
+  return input.serverError && input.hiddenCount !== input.submitCount
+    ? input.serverError
+    : undefined;
 }
 
 export function IdentityForm(props: {
   action: FormAction;
   children: ReactNode;
   label: string;
+  pendingLabel?: string;
   secondary?: boolean;
   reverifyHref?: string;
+  onReverify?: () => void;
 }) {
   const { common } = useMessages();
   const errorId = useId();
-  const [state, submit, pending] = useActionState(props.action, {});
+  const [hiddenCount, setHiddenCount] = useState<number | null>(null);
+  const [clientError, setClientError] = useState<FormErrorCode>();
+  const [clientCount, setClientCount] = useState(0);
+  const [state, submit, pending] = useActionState(
+    (prev: FormState, data: FormData) => runAction(props.action, prev, data),
+    {},
+  );
+  const activeError = resolveVisibleError({
+    clientError,
+    serverError: state.error,
+    hiddenCount,
+    submitCount: state.submitCount,
+  });
+  const focusSignal = clientError ? clientCount : state.submitCount;
+  const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
+    if (pending) {
+      event.preventDefault();
+      return;
+    }
+    const validationError = validateRequiredFields(event.currentTarget);
+    if (validationError) {
+      event.preventDefault();
+      setClientError(validationError);
+      setClientCount((count) => count + 1);
+      return;
+    }
+    setClientError(undefined);
+    setHiddenCount(null);
+  };
   return (
-    <form className="grid gap-4" action={submit}>
-      <FormErrorProvider error={state.error} errorId={errorId}>
+    <form
+      noValidate
+      aria-busy={pending || undefined}
+      className="grid gap-4"
+      action={submit}
+      onSubmit={handleSubmit}
+    >
+      <FormErrorProvider
+        error={activeError}
+        errorId={errorId}
+        values={state.values}
+        onFieldChange={() => {
+          setClientError(undefined);
+          if (state.error && state.submitCount !== undefined) {
+            setHiddenCount(state.submitCount);
+          }
+        }}
+      >
         {props.children}
       </FormErrorProvider>
-      {state.error && (
+      {activeError && (
         <FormErrorAlert
           id={errorId}
-          error={state.error}
+          focusSignal={focusSignal}
+          error={activeError}
           reverifyHref={props.reverifyHref}
+          onReverify={props.onReverify}
         />
       )}
       {state.password && <TemporaryPasswordNotice password={state.password} />}
-      <Button
-        variant={props.secondary ? "outline" : "default"}
-        type="submit"
-        disabled={pending}
-        className="w-full"
-      >
-        {pending && (
-          <Loader2Icon
-            className="size-4 animate-spin motion-reduce:animate-none"
-            aria-hidden
-          />
-        )}
-        {pending ? common.pending : props.label}
-      </Button>
+      <SubmitButton
+        label={props.label}
+        busyLabel={props.pendingLabel ?? common.pending}
+        pending={pending}
+        secondary={props.secondary}
+      />
     </form>
-  );
-}
-
-export function LoginFields(props: { defaultUsername?: string }) {
-  const { common } = useMessages();
-  return (
-    <>
-      <Field
-        label={common.username}
-        name="username"
-        autoComplete="username"
-        placeholder={common.usernamePlaceholder}
-        defaultValue={props.defaultUsername}
-        icon={
-          <UserIcon className="size-3.5 text-muted-foreground" aria-hidden />
-        }
-      />
-      <Field
-        label={common.password}
-        name="password"
-        type="password"
-        autoComplete="current-password"
-        placeholder={common.passwordPlaceholder}
-        icon={
-          <LockIcon className="size-3.5 text-muted-foreground" aria-hidden />
-        }
-      />
-    </>
   );
 }

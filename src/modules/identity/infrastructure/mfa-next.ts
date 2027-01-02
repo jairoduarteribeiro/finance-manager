@@ -25,6 +25,12 @@ import {
 import { getAccess } from "./sessions";
 
 export const CHALLENGE_COOKIE = "finance_mfa";
+const QR_WIDTH = 384;
+const QR_MARGIN = 2;
+
+export async function hasActiveChallenge() {
+  return Boolean(readChallenge((await cookies()).get(CHALLENGE_COOKIE)?.value));
+}
 
 export async function beginMfa(password: string) {
   const value = normalizePassword(password);
@@ -36,7 +42,7 @@ export async function beginMfa(password: string) {
     if (!(await enrollmentAllowed(actor)))
       throw new IdentityError("mfaSetupUnavailable");
     if (!(await attempt("enroll", actor.userId, request)))
-      throw new IdentityError("signInFailed");
+      throw new IdentityError("tryAgainLater");
     try {
       const result = await withCredentialVersion(actor.credentialVersion, () =>
         auth().enableTwoFactor({ headers: request, body: { password: value } }),
@@ -44,8 +50,9 @@ export async function beginMfa(password: string) {
       if (result.method !== "totp") throw new Error("TOTP is required");
       const uri = new URL(result.totpURI);
       return {
-        qr: await toDataURL(uri.href),
+        qr: await toDataURL(uri.href, { width: QR_WIDTH, margin: QR_MARGIN }),
         setupKey: uri.searchParams.get("secret") ?? "",
+        totpUri: uri.href,
       };
     } catch {
       await recordFailure("mfa.enrollment_failed");
@@ -84,7 +91,7 @@ export async function verifyMfa(rawCode: string, enrollment: boolean) {
   const proof = await proofFor(request, enrollment);
   const locked = await withMfaLock(proof.userId, async () => {
     if (!(await attempt("mfa", proof.userId, request)))
-      throw new IdentityError("signInFailed");
+      throw new IdentityError("tryAgainLater");
     try {
       await withCredentialVersion(proof.version, () =>
         auth().verifyTOTP({
